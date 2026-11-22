@@ -11,7 +11,6 @@ use App\Models\Statistic;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use InertiaUI\Modal\Modal;
 
 class PlayersController extends Controller
 {
@@ -92,10 +91,11 @@ class PlayersController extends Controller
 			];
 		}
 
-		$component = $request->hasHeader(Modal::HEADER_MODAL) ? 'Player/Modal' : 'Player/Info';
+		if ($request->wantsJson()) {
+			return response()->json(['item' => $result], headers: ['Vary' => 'Accept']);
+		}
 
-		return Inertia::modal($component, $result)
-			->baseRoute('players.detail', [$user->id]);
+		return Inertia::render('Player/Info', $result)->toResponse($request)->setVary('Accept', false);
 	}
 
 	public function stats(int $id)

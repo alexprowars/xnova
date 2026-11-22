@@ -36,7 +36,7 @@
 					<tbody>
 						<tr v-for="item in page.items" :key="item.id">
 							<td>
-								<Link :href="'/players/' + item.id" class="referral-player">{{ item.username }}<span aria-hidden="true">↗</span></Link>
+								<PlayerPopup :id="item.id" class="referral-player">{{ item.username }}<span aria-hidden="true">↗</span></PlayerPopup>
 							</td>
 							<td>
 								<time :datetime="item.created_at">
@@ -64,7 +64,7 @@
 		</section>
 		<div v-if="page.you" class="referrals-referred-by">
 			<span>{{ $t('pages.referrals.referred_by_caption') }}</span>
-			<Link :href="'/players/' + page.you.id">{{ page.you.username }} <span aria-hidden="true">↗</span></Link>
+			<PlayerPopup :id="page.you.id">{{ page.you.username }} <span aria-hidden="true">↗</span></PlayerPopup>
 		</div>
 		<section class="referrals-panel">
 			<h2>{{ $t('pages.referrals.userbar_title') }}</h2>
@@ -80,10 +80,11 @@
 </template>
 
 <script setup>
+	import PlayerPopup from '~/components/Page/Players/PlayerPopup.vue';
 	import CopyField from '~/components/Page/Referrals/CopyField.vue';
 	import useState from '~/composables/useState.js';
 	import { computed } from 'vue';
-	import { Head, Link } from '@inertiajs/vue3';
+	import { Head } from '@inertiajs/vue3';
 	import { useScriptTag } from '@vueuse/core';
 
 	defineOptions({

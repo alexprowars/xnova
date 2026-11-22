@@ -18,7 +18,7 @@
 					<tbody>
 						<tr v-for="(item, index) in page.items" :key="index">
 							<td :data-label="$t('pages.blocked.col_player')">
-								<ModalLink navigate :href="'/players/' + item.user.id">{{ item.user.name }}</ModalLink>
+								<PlayerPopup :id="item.user.id">{{ item.user.name }}</PlayerPopup>
 							</td>
 							<td :data-label="$t('pages.blocked.col_block_start')">
 								<time>
@@ -34,7 +34,7 @@
 							</td>
 							<td class="blocked-reason" :data-label="$t('pages.blocked.col_reason')">{{ item.reason }}</td>
 							<td :data-label="$t('pages.blocked.col_moderator')">
-								<ModalLink navigate :href="'/players/' + item.moderator.id">{{ item.moderator.name }}</ModalLink>
+								<PlayerPopup :id="item.moderator.id">{{ item.moderator.name }}</PlayerPopup>
 							</td>
 						</tr>
 					</tbody>
@@ -49,7 +49,7 @@
 
 <script setup>
 	import { UiEmptyState, UiHeading, UiPanel } from '~/components/UI';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import PlayerPopup from '~/components/Page/Players/PlayerPopup.vue';
 	import { Head } from '@inertiajs/vue3';
 
 	defineOptions({

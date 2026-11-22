@@ -1,9 +1,9 @@
 <template>
 	<div class="resource-panel-item" :class="'resource-' + type">
 		<Popper>
-			<ModalLink navigate :href="'/info/' + building[type]" class="resource-panel-item-icon" :aria-label="$t('resources.' + type)">
+			<InfoPopup :id="building[type]" class="resource-panel-item-icon" :aria-label="$t('resources.' + type)">
 				<ResourceIcon :code="type" aria-hidden="true" focusable="false"/>
-			</ModalLink>
+			</InfoPopup>
 			<template #content>
 				<ResourceTooltip :resource="resource" :type="type"/>
 			</template>
@@ -25,7 +25,7 @@
 	import ResourceTooltip from './PlanetPanelResourceTooltip.vue'
 	import { ref } from 'vue';
 	import Popper from '~/components/Popper.vue';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import InfoPopup from '~/components/Page/Info/InfoPopup.vue';
 
 	defineProps({
 		resource: {

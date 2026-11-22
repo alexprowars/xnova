@@ -16,10 +16,12 @@
 	import Profile from '~/components/Page/Start/Profile.vue';
 	import SelectRace from '~/components/Page/Start/SelectRace.vue';
 	import SelectAvatar from '~/components/Page/Start/SelectAvatar.vue';
+	import ContentPopup from '~/components/Page/Content/ContentPopup.vue';
 	import useState from '~/composables/useState.js';
 	import { Head, useForm } from '@inertiajs/vue3';
-	import { nextTick, onMounted, ref } from 'vue';
-	import { visitModal } from '@inertiaui/modal-vue';
+	import { onMounted, ref } from 'vue';
+	import { useI18n } from 'vue-i18n';
+	import { openPopupModal } from '~/composables/useModals.js';
 
 	defineOptions({
 		layout: {
@@ -32,6 +34,7 @@
 		}
 	});
 
+	const { t } = useI18n();
 	const state = useState();
 	const step = ref(1);
 	const form = useForm({
@@ -42,9 +45,7 @@
 	});
 
 	onMounted(() => {
-		nextTick(() => {
-			visitModal('/content/welcome');
-		});
+		openPopupModal(ContentPopup, { href: '/content/welcome' }, { title: t('pages.start.welcome_title') });
 	});
 
 	function save() {

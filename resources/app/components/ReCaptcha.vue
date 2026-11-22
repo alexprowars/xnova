@@ -3,7 +3,7 @@
 </template>
 
 <script setup lang="ts">
-	import { useTemplateRef } from 'vue';
+	import { onMounted, useTemplateRef } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { useScriptTag } from '@vueuse/core';
 
@@ -18,21 +18,25 @@
 	const model = defineModel({ default: '' });
 	const siteKey = import.meta.env.VITE_RECAPTCHA_KEY;
 
-	useScriptTag(
+	let widgetId: number | undefined;
+
+	const { load } = useScriptTag(
 		'https://www.google.com/recaptcha/enterprise.js?render=explicit&hl=' + (useI18n()?.locale.value || ''),
-		() => {
-			window.grecaptcha.enterprise.ready(() => {
-				renderRecaptcha();
-			});
-		},
-		{
-			defer: true,
-			async: true,
-		}
+		undefined,
+		{ manual: true }
 	);
 
+	onMounted(async () => {
+		await load();
+		window.grecaptcha.enterprise.ready(renderRecaptcha);
+	});
+
 	function renderRecaptcha() {
-		window.grecaptcha.enterprise.render(recaptchaRef.value, {
+		if (!recaptchaRef.value) {
+			return;
+		}
+
+		widgetId = window.grecaptcha.enterprise.render(recaptchaRef.value, {
 			sitekey: siteKey,
 			action: action,
 			callback: (token: string) => {
@@ -40,4 +44,13 @@
 			},
 		});
 	}
+
+	function reset() {
+		if (widgetId !== undefined) {
+			window.grecaptcha.enterprise.reset(widgetId);
+			model.value = '';
+		}
+	}
+
+	defineExpose({ reset });
 </script>

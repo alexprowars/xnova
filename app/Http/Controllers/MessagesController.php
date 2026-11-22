@@ -18,7 +18,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Inertia\Inertia;
-use InertiaUI\Modal\Modal;
 use Throwable;
 
 class MessagesController extends Controller
@@ -172,15 +171,14 @@ class MessagesController extends Controller
 			}
 		}
 
-		if ($request->hasHeader(Modal::HEADER_MODAL)) {
-			return Inertia::modal('Messages/WriteModal', $result)
-				->baseRoute('message.write', [$user->id]);
+		if ($request->wantsJson()) {
+			return response()->json($result, headers: ['Vary' => 'Accept']);
 		}
 
-		return Inertia::render('Messages/Write', $result);
+		return Inertia::render('Messages/Write', $result)->toResponse($request)->setVary('Accept', false);
 	}
 
-	public function send(int $userId, Request $request): void
+	public function send(int $userId, Request $request)
 	{
 		$user = User::find($userId);
 
@@ -237,7 +235,13 @@ class MessagesController extends Controller
 
 		$user->notify(new SystemMessage(MessageType::User, $message, $this->user->username_formatted));
 
+		if ($request->wantsJson()) {
+			return response()->json(['message' => __('messages.sent')]);
+		}
+
 		toast(ToastType::SUCCESS, __('messages.sent'));
+
+		return back();
 	}
 
 	public function delete(Request $request): void

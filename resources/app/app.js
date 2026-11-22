@@ -16,7 +16,6 @@ import DefaultLayout from './layouts/DefaultLayout.vue';
 import AdminLayout from './layouts/AdminLayout.vue';
 import Vue3TouchEvents from 'vue3-touch-events'
 import { createModal } from '@kolirt/vue-modal';
-import { putConfig, withInertiaModal } from '@inertiaui/modal-vue';
 import { createState, StateSymbol } from '~/composables/useState.js';
 
 dayjs.extend(utc);
@@ -69,7 +68,6 @@ createInertiaApp({
 
 		app.provide(StateSymbol, state);
 
-		withInertiaModal(app);
 		app.use(localization);
 
 		app.config.globalProperties.$morph = (value, ...titles) => {
@@ -112,8 +110,4 @@ createInertiaApp({
 	progress: {
 		color: 'var(--accent-color)',
 	},
-});
-
-putConfig({
-	useNativeDialog: false,
 });

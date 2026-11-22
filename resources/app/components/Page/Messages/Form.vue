@@ -11,7 +11,7 @@
 				</span>
 				<div>
 					<span class="message-field-label">{{ $t('pages.messages.form.recipient') }}</span>
-					<div class="message-recipient-name" v-html="to || '—'"/>
+					<div class="message-recipient-name">{{ to || '—' }}</div>
 				</div>
 			</div>
 			<div class="message-compose-editor">
@@ -37,8 +37,9 @@
 	import { useVuelidate } from '@vuelidate/core';
 	import { required } from '@vuelidate/validators';
 	import TextEditor from '~/components/TextEditor.vue';
-	import { useForm } from '@inertiajs/vue3';
-	import { useModal } from '@inertiaui/modal-vue';
+	import { useHttp, usePage } from '@inertiajs/vue3';
+	import { useI18n } from 'vue-i18n';
+	import { useSuccessNotification } from '~/composables/useToast.js';
 
 	const props = defineProps({
 		id: {
@@ -55,7 +56,11 @@
 		}
 	});
 
-	const form = useForm({
+	const emit = defineEmits(['sent']);
+	const page = usePage();
+	const { t } = useI18n();
+
+	const form = useHttp({
 		message: props.message,
 	});
 
@@ -71,8 +76,6 @@
 		{ $autoDirty: true }
 	);
 
-	const modal = useModal();
-
 	async function send () {
 		if (props.id <= 0 || form.processing) {
 			return;
@@ -82,13 +85,30 @@
 			return;
 		}
 
-		form.post('/messages/write/' + props.id, {
-			preserveUrl: true,
-			onSuccess: () => {
-				form.resetAndClearErrors();
-				v$.value.$reset();
-				modal?.close();
+		let errorMessage;
+
+		try {
+			const result = await form.post('/messages/write/' + props.id, {
+				headers: {
+					Locale: page.props.locale
+				},
+				onHttpException: ({ data }) => {
+					errorMessage = JSON.parse(data)?.message;
+				},
+			});
+
+			if (form.hasErrors) {
+				return;
 			}
-		});
+
+			form.resetAndClearErrors();
+			v$.value.$reset();
+
+			useSuccessNotification(result.message);
+
+			emit('sent');
+		} catch {
+			form.setError('message', errorMessage || t('pages.messages.form.send_error'));
+		}
 	}
 </script>

@@ -13,16 +13,15 @@
 									<th scope="col">{{ $t('pages.resources.lvl') }}</th>
 									<th scope="col">{{ $t('pages.resources.bonus') }}</th>
 									<th v-for="(res, index) in [...page.resources, 'energy']" :key="res" scope="col">
-										<ModalLink
-											navigate
-											:href="'/info/' + (index + 1)"
+										<InfoPopup
+											:id="index + 1"
 											:title="$t('tech.' + (index + 1))"
 											class="resources-label"
 											:class="res"
 										>
 											<ResourceIcon :code="res" aria-hidden="true" focusable="false"/>
 											{{ $t('resources.' + res) }}
-										</ModalLink>
+										</InfoPopup>
 									</th>
 									<th scope="col">{{ $t('pages.resources.efficiency') }}</th>
 								</tr>
@@ -152,7 +151,7 @@
 	import { Head, Link, useForm } from '@inertiajs/vue3';
 	import { computed } from 'vue';
 	import Colored from '~/components/Colored.vue';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import InfoPopup from '~/components/Page/Info/InfoPopup.vue';
 
 	const props = defineProps({
 		page: Object,

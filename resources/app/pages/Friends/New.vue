@@ -6,7 +6,7 @@
 		<UiPanel clip>
 			<div class="friend-recipient">
 				<span>{{ $t('pages.friends.new.player') }}</span>
-				<Link :href="'/players/' + page.id">{{ page.username }}</Link>
+				<PlayerPopup :id="page.id">{{ page.username }}</PlayerPopup>
 			</div>
 			<form class="friends-form ui-form-body" @submit.prevent="send">
 				<div class="friends-editor-heading">
@@ -29,9 +29,10 @@
 </template>
 
 <script setup>
+	import PlayerPopup from '~/components/Page/Players/PlayerPopup.vue';
 	import { UiBackLink, UiButton, UiHeading, UiPanel } from '~/components/UI';
 	import SendIcon from '~/images/icons/send.svg?component';
-	import { Head, Link, useForm } from '@inertiajs/vue3';
+	import { Head, useForm } from '@inertiajs/vue3';
 	import { useI18n } from 'vue-i18n';
 	import { useSuccessNotification } from '~/composables/useToast.js';
 

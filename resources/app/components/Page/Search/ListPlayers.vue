@@ -21,7 +21,7 @@
 							:aria-label="$t('races.' + item.race)"
 							role="img"
 						/>
-						<ModalLink navigate :href="'/players/' + item.id">{{ item.username }}</ModalLink>
+						<PlayerPopup :id="item.id">{{ item.username }}</PlayerPopup>
 					</td>
 					<td :data-label="$t('pages.search.column_alliance')">{{ item.alliance_name || '—' }}</td>
 					<td :data-label="$t('pages.search.column_planet')">{{ item.planet_name }}</td>
@@ -66,7 +66,7 @@
 <script setup>
 	import { UiButton, UiEmptyState } from '~/components/UI';
 	import RaceIcon from '~/components/RaceIcon.vue';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import PlayerPopup from '~/components/Page/Players/PlayerPopup.vue';
 	import SendIcon from '~/images/icons/send.svg?component';
 	import UserAddIcon from '~/images/icons/user-add.svg?component';
 	import SendMessagePopup from '../Messages/SendMessagePopup.vue';

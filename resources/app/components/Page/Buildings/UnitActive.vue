@@ -2,15 +2,15 @@
 	<div class="buldings-active">
 		<div class="buldings-active-wrapper">
 			<div class="buldings-active-image">
-				<ModalLink navigate :href="'/info/' + item['id']">
+				<InfoPopup :id="item['id']">
 					<img :src="'/assets/images/elements/' + item['id'] + '.webp'" :alt="item['name']">
-				</ModalLink>
+				</InfoPopup>
 			</div>
 			<div class="buldings-active-content">
 				<div class="buldings-active-title">
-					<ModalLink navigate :href="'/info/' + item['id']" aria-haspopup="dialog">
+					<InfoPopup :id="item['id']">
 						{{ item['name'] }}
-					</ModalLink>
+					</InfoPopup>
 
 					<span :class="{ positive: level > 0, negative: level === 0 }">{{ $formatNumber(level) }}</span>
 				</div>
@@ -81,7 +81,7 @@
 	import { computed, ref } from 'vue';
 	import CloseIcon from '~/images/icons/close.svg?component';
 	import { useI18n } from 'vue-i18n';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import InfoPopup from '~/components/Page/Info/InfoPopup.vue';
 
 	const props = defineProps({
 		item: {

@@ -131,7 +131,7 @@
 					<div class="overview-commander">
 						<div>
 							<span class="overview-section-label">{{ $t('pages.overview.player') }}</span>
-							<ModalLink navigate :href="'/players/' + user.id" class="overview-player-name">{{ user.name }}</ModalLink>
+							<PlayerPopup :id="user.id" class="overview-player-name">{{ user.name }}</PlayerPopup>
 							<div class="overview-player-race">
 								{{ $t('pages.overview.fraction') }}
 								:
@@ -202,7 +202,7 @@
 	import { Link, router, Head } from '@inertiajs/vue3';
 	import { changePlanet, isMobile } from '~/utils/helpers.js';
 	import Popper from '~/components/Popper.vue';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import PlayerPopup from '~/components/Page/Players/PlayerPopup.vue';
 
 	defineProps({
 		page: Object,

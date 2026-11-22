@@ -1,7 +1,6 @@
 <template>
 	<div>
 		<slot/>
-
 		<Loader v-if="loading"/>
 		<ModalTarget group="default" class="dialog-target">
 			<ModalOverlay class="dialog-overlay"/>
@@ -12,7 +11,7 @@
 <script setup>
 	import useState, { updateState } from '~/composables/useState.js';
 	import { computed, provide, watch } from 'vue';
-	import { router } from '@inertiajs/vue3';
+	import { usePage } from '@inertiajs/vue3';
 	import { ModalOverlay, ModalTarget } from '@kolirt/vue-modal';
 	import Loader from '~/components/Layout/Loader.vue';
 	import useEcho from './composables/useEcho.js';
@@ -48,9 +47,9 @@
 		}
 	});
 
-	router.on('navigate', () => {
-		closeModals();
-	});
+	const page = usePage();
+
+	watch(() => page.url, () => closeModals(), { flush: 'sync' });
 
 	watch(() => props.bodyClass, (value, oldValue) => {
 		if (oldValue) {

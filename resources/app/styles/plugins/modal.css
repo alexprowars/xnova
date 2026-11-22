@@ -192,23 +192,3 @@
 		}
 	}
 }
-
-.im-modal-wrapper {
-	max-width: 600px;
-	margin: 40px auto;
-	@apply xl:min-w-100;
-}
-
-.im-modal-content {
-	vertical-align: middle;
-	text-align: left;
-	background-color: var(--main-color);
-	position: relative;
-	padding: 6px;
-	border: 1px solid var(--border-color);
-	border-radius: 8px;
-
-	.im-close-button {
-		cursor: pointer;
-	}
-}

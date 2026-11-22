@@ -19,7 +19,6 @@ use App\Models;
 use App\Models\Fleet;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use InertiaUI\Modal\Modal;
 use Throwable;
 
 class InfoController extends Controller
@@ -131,13 +130,13 @@ class InfoController extends Controller
 			}
 		}
 
-		$component = $request->hasHeader(Modal::HEADER_MODAL)
-			? 'Info/Modal' : 'Info/Detail';
+		if ($request->wantsJson()) {
+			return response()->json(['item' => $result], headers: ['Vary' => 'Accept']);
+		}
 
-		return Inertia::modal($component, [
+		return Inertia::render('Info/Detail', [
 			'item' => $result,
-		])
-		->baseRoute('info.detail', [$itemObject->getId()]);
+		])->toResponse($request)->setVary('Accept', false);
 	}
 
 	public function missiles(Request $request): void

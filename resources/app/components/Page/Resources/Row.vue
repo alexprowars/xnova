@@ -1,10 +1,10 @@
 <template>
 	<tr class="resources-building-row">
 		<td class="th text-left" nowrap>
-			<ModalLink navigate :href="'/info/' + item['id']" :title="$t('tech.' + item['id'])" class="resources-building-name">
+			<InfoPopup :id="item['id']" :title="$t('tech.' + item['id'])" class="resources-building-name">
 				<img :src="'/assets/images/elements/' + item.id + '.webp'" alt="" width="28" height="28">
 				{{ $t('tech.' + item['id']) }}
-			</ModalLink>
+			</InfoPopup>
 		</td>
 		<td class="th text-center">
 			<span class="resources-level">{{ $formatNumber(item.level) }}</span>
@@ -31,7 +31,7 @@
 	import useState from '~/composables/useState.js';
 	import Colored from '~/components/Colored.vue';
 	import { computed } from 'vue';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import InfoPopup from '~/components/Page/Info/InfoPopup.vue';
 
 	defineProps({
 		item: {

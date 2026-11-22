@@ -5,7 +5,6 @@ namespace App\Exceptions;
 use App\Support\ToastType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use InertiaUI\Modal\Modal;
 use Symfony\Component\HttpFoundation\Response;
 
 class Exception extends \Exception
@@ -23,16 +22,8 @@ class Exception extends \Exception
 			return back()->withErrors(['error' => $this->getMessage()]);
 		}
 
-		//if ($request->isMethod('GET') && $request->inertia() && !$request->expectsJson()) {
-		////	toast(ToastType::ERROR, $this->getMessage());
-//
-//			return back()->withErrors($this->getMessage());
-//		}
-
 		if ($request->isMethod('GET') && !$request->expectsJson()) {
-			$component = $request->hasHeader(Modal::HEADER_MODAL) ? 'Errors/Modal' : 'Errors/Page';
-
-			return inertia()->render($component, [
+			return inertia()->render('Errors/Page', [
 				'errors' => ['error' => $this->getMessage()],
 				'status' => $this->getCode(),
 				'message' => $this->getMessage(),

@@ -16,7 +16,7 @@
 					focusable="false"
 					:title="$t('races.' + item.race)"
 				/>
-				<ModalLink navigate :href="'/players/' + item.id" :class="{ 'stats-highlight': marked }">{{ item.name }}</ModalLink>
+				<PlayerPopup :id="item.id" :class="{ 'stats-highlight': marked }">{{ item.name }}</PlayerPopup>
 			</div>
 			<Link
 				v-if="item.alliance"
@@ -58,7 +58,7 @@
 	import { Link } from '@inertiajs/vue3';
 	import { computed } from 'vue';
 	import { useUrlSearchParams } from '@vueuse/core';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import PlayerPopup from '~/components/Page/Players/PlayerPopup.vue';
 	import RaceIcon from '~/components/RaceIcon.vue';
 
 	const props = defineProps({

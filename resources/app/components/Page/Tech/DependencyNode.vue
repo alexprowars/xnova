@@ -12,7 +12,7 @@
 			/>
 			<span v-else class="tech-dependency-placeholder" aria-hidden="true">◇</span>
 			<div class="tech-dependency-info">
-				<ModalLink v-if="item" navigate :href="'/info/' + item.id" aria-haspopup="dialog">{{ item.name }}</ModalLink>
+				<InfoPopup v-if="item" :id="item.id">{{ item.name }}</InfoPopup>
 				<span v-else>{{ requirement.name }}</span>
 				<div class="tech-dependency-levels">
 					<CheckIcon v-if="available" stroke-width="2.25" aria-hidden="true"/>
@@ -42,7 +42,7 @@
 <script setup>
 	import CheckIcon from '~/images/icons/check.svg?component';
 	import { computed, ref } from 'vue';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import InfoPopup from '~/components/Page/Info/InfoPopup.vue';
 	import useState from '~/composables/useState.js';
 	import RaceIcon from '~/components/RaceIcon.vue';
 

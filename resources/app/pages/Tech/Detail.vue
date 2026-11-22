@@ -13,9 +13,9 @@
 					</span>
 				</div>
 			</div>
-			<ModalLink navigate :href="'/info/' + page.id" class="button" aria-haspopup="dialog">
+			<InfoPopup :id="page.id" class="button">
 				{{ $t('pages.techtree.description') }}
-			</ModalLink>
+			</InfoPopup>
 		</header>
 		<section class="tech-dependencies">
 			<header class="tech-dependencies-heading">
@@ -38,7 +38,7 @@
 <script setup>
 	import { computed } from 'vue';
 	import { Head, Link } from '@inertiajs/vue3';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import InfoPopup from '~/components/Page/Info/InfoPopup.vue';
 	import DependencyNode from '~/components/Page/Tech/DependencyNode.vue';
 
 	defineOptions({ layout: { view: { resources: false } } });

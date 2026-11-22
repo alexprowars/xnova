@@ -4,19 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\RegistrationRequest;
 use App\Services\UserService;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
-use InertiaUI\Modal\Modal;
 
 class RegistrationController extends Controller
 {
-	public function index(Request $request)
+	public function index()
 	{
-		$component = $request->hasHeader(Modal::HEADER_MODAL)
-			? 'Registration/Modal' : 'Registration/Form';
-
-		return Inertia::modal($component);
+		return Inertia::render('Registration/Form');
 	}
 
 	public function create(RegistrationRequest $request)

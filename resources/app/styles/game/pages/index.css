@@ -293,6 +293,7 @@
 	}
 
 	.landing-forgot {
+		display: inline-block;
 		padding-block: 8px;
 		margin-top: 2px;
 		color: var(--ui-link-color);
@@ -336,7 +337,7 @@
 		font-weight: 400;
 		color: var(--text-muted);
 
-		button {
+		a {
 			margin-left: 4px;
 			padding-block: 5px;
 			color: var(--ui-warning-color);

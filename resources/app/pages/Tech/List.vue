@@ -12,10 +12,10 @@
 				</div>
 				<div v-for="item in group.items" :key="item.id" class="tech-list-row">
 					<div class="tech-list-identity">
-						<ModalLink navigate :href="'/info/' + item.id" class="tech-list-name" aria-haspopup="dialog">
+						<InfoPopup :id="item.id" class="tech-list-name">
 							<img :src="'/assets/images/elements/' + item.id + '.webp'" alt="" width="40" height="40" loading="lazy">
 							<span>{{ item.name }}</span>
-						</ModalLink>
+						</InfoPopup>
 					</div>
 					<div class="tech-list-requirements">
 						<div v-if="item.required !== null" class="tech-required-text" v-html="item.required"></div>
@@ -41,7 +41,7 @@
 	import { computed } from 'vue';
 	import { UiTabs } from '~/components/UI';
 	import { Head, Link } from '@inertiajs/vue3';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import InfoPopup from '~/components/Page/Info/InfoPopup.vue';
 
 	defineOptions({ layout: { view: { resources: false } } });
 	const props = defineProps({

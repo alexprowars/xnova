@@ -56,7 +56,6 @@
 
 @import 'vue3-toastify/dist/index.css';
 @import './styles/plugins/toast.css';
-@source '../../node_modules/@inertiaui/modal-vue/src';
 
 @theme {
 	--breakpoint-xs: 30rem;

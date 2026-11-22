@@ -12,10 +12,10 @@
 			</div>
 		</div>
 		<div class="galaxy-tooltip-actions">
-			<Link v-if="!isOwn" :href="'/messages/write/' + item.user.id" class="button is-secondary">
+			<SendMessagePopup v-if="!isOwn" :id="item.user.id" class="button is-secondary">
 				<GalaxyIcon type="message"/>
 				{{ $t('send_message') }}
-			</Link>
+			</SendMessagePopup>
 			<Link :href="'/friends/new/' + item.user.id" class="button is-secondary">
 				<GalaxyIcon type="friend"/>
 				{{ $t('pages.galaxy.actions_friend') }}
@@ -31,6 +31,7 @@
 <script setup>
 	import { computed } from 'vue';
 	import { Link } from '@inertiajs/vue3';
+	import SendMessagePopup from '../Messages/SendMessagePopup.vue';
 	import GalaxyIcon from './GalaxyIcon.vue';
 
 	const props = defineProps({

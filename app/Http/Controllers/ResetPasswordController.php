@@ -13,17 +13,13 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Inertia\Inertia;
-use InertiaUI\Modal\Modal;
 use Throwable;
 
 class ResetPasswordController extends Controller
 {
-	public function remind(Request $request)
+	public function remind()
 	{
-		$component = $request->hasHeader(Modal::HEADER_MODAL)
-			? 'Index/RemindModal' : 'Index/Remind';
-
-		return Inertia::modal($component);
+		return Inertia::render('Index/Remind');
 	}
 
 	public function resetPage()

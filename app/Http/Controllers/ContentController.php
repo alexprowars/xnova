@@ -3,11 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\Exception;
-use App\Exceptions\PageException;
 use App\Models\Content;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use InertiaUI\Modal\Modal;
 
 class ContentController extends Controller
 {
@@ -33,11 +31,10 @@ class ContentController extends Controller
 			'body' => stripslashes($content->{'html_' . $locale} ?: ($content->{'html_' . $fallbackLocale} ?? '')),
 		];
 
-		if ($request->hasHeader(Modal::HEADER_MODAL)) {
-			return Inertia::modal('Content/Modal', $result)
-				->baseRoute('content', [$content->alias]);
+		if ($request->wantsJson()) {
+			return response()->json($result, headers: ['Vary' => 'Accept']);
 		}
 
-		return Inertia::render('Content/Detail', $result);
+		return Inertia::render('Content/Detail', $result)->toResponse($request)->setVary('Accept', false);
 	}
 }

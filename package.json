@@ -21,7 +21,6 @@
     "dependencies": {
         "@inertiajs/vite": "^3.11.0",
         "@inertiajs/vue3": "^3.11.0",
-        "@inertiaui/modal-vue": "^3.1.2",
         "@kolirt/vue-modal": "^2.4.0",
         "@vitejs/plugin-vue": "^6.0.11",
         "@vuelidate/core": "^2.0.3",

@@ -32,7 +32,7 @@
 						autocomplete="new-password"
 					>
 				</label>
-				<ReCaptcha v-if="recaptchaKey" v-model="form.captcha"/>
+				<ReCaptcha v-if="recaptchaKey" ref="captchaWidget" v-model="form.captcha"/>
 				<div class="auth-agreements">
 					<label :class="{ 'has-error': v$.rules.$error }">
 						<input type="checkbox" v-model="form.rules">
@@ -58,9 +58,13 @@
 	import { useVuelidate } from '@vuelidate/core'
 	import { required, email as emailValidation, minLength } from '@vuelidate/validators'
 	import ReCaptcha from '~/components/ReCaptcha.vue';
+	import { useTemplateRef } from 'vue';
 	import { Head, Link, useForm } from '@inertiajs/vue3';
 
-	const recaptchaKey = import.meta.env.VITE_RECAPTCHA_KEY || null;
+	defineOptions({ inheritAttrs: false });
+
+	const recaptchaKey = import.meta.env.VITE_RECAPTCHA_KEY;
+	const captchaWidget = useTemplateRef('captchaWidget');
 
 	const form = useForm({
 		email: '',
@@ -106,9 +110,7 @@
 		}
 
 		form.post('/registration', {
-			onSuccess() {
-				window.grecaptcha?.enterprise.reset();
-			}
+			onError: () => captchaWidget.value?.reset(),
 		});
 	}
 </script>

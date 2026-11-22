@@ -36,7 +36,7 @@
 				<template v-if="!item['owner']">
 					{{ $t('fleet_activity.of_player') + ' ' }}
 					<template v-if="item['user']">
-						{{ item['user']['name'] }} <Link :href="'/messages/write/' + item['user']['id']" :title="$t('send_message')" :aria-label="$t('send_message')"><SendIcon class="inline-block size-4 align-middle" aria-hidden="true" focusable="false"/></Link>
+						{{ item['user']['name'] }} <SendMessagePopup :id="item['user']['id']" :title="$t('send_message')"/>
 					</template>
 					{{ ' ' }}
 				</template>
@@ -93,7 +93,7 @@
 </template>
 
 <script setup>
-	import SendIcon from '~/images/icons/send.svg?component';
+	import SendMessagePopup from '../Messages/SendMessagePopup.vue';
 	import { computed } from 'vue';
 	import { useI18n } from 'vue-i18n';
 	import { Link } from '@inertiajs/vue3';

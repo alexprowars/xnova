@@ -21,7 +21,7 @@
 				<li v-for="(perk, index) in $t('pages.race.perks_race' + faction.id).split('<br>')" :key="index">{{ perk }}</li>
 			</ul>
 		</div>
-		<component :is="selectable ? 'div' : ModalLink" v-bind="selectable ? {} : { navigate: true, href: '/info/' + faction.ship }" class="race-ship">
+		<component :is="selectable ? 'div' : InfoPopup" v-bind="selectable ? {} : { id: faction.ship }" class="race-ship">
 			<img :src="'/assets/images/elements/' + faction.ship + '.webp'" alt="" width="44" height="44" loading="lazy">
 			<div>
 				<span class="race-ship-label">{{ $t('pages.race.unique_ship_label') }}</span>
@@ -37,7 +37,7 @@
 	import CheckIcon from '~/images/icons/check.svg?component';
 	import RightIcon from '~/images/icons/right.svg?component';
 	import RaceIcon from '~/components/RaceIcon.vue';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import InfoPopup from '~/components/Page/Info/InfoPopup.vue';
 
 	defineProps({
 		faction: { type: Object, required: true },

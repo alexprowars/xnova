@@ -118,9 +118,9 @@
 						</button>
 					</Popper>
 					<Popper :content="$t('pages.galaxy.actions_player_info')">
-						<ModalLink navigate :href="'/players/' + item.user['id']">
+						<PlayerPopup :id="item.user['id']" :aria-label="$t('pages.galaxy.actions_player_info')">
 							<GalaxyIcon type="player"/>
-						</ModalLink>
+						</PlayerPopup>
 					</Popper>
 					<Popper :content="$t('pages.galaxy.actions_bookmarks')">
 						<Link :href="'/fleet/shortcut/create?galaxy=' + galaxy + '&system=' + system + '&planet=' + planet + '&type=' + item['planet']['type']">
@@ -146,7 +146,7 @@
 	import { computed, ref } from 'vue';
 	import dayjs from 'dayjs';
 	import { Link } from '@inertiajs/vue3';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import PlayerPopup from '~/components/Page/Players/PlayerPopup.vue';
 	import Popper from '~/components/Popper.vue';
 	import PlanetTooltip from './PlanetTooltip.vue';
 	import MoonTooltip from './MoonTooltip.vue';

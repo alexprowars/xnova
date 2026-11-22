@@ -11,10 +11,9 @@
 				:title="$t('pages.messages.row.select')"
 			>
 			<div class="message-identity">
-				<ModalLink
+				<PlayerPopup
 					v-if="item.from > 0"
-					navigate
-					:href="'/players/' + item.from"
+					:id="item.from"
 					class="message-subject"
 					:title="$t('pages.messages.row.from_title')"
 					v-html="item.subject"
@@ -26,22 +25,23 @@
 				</div>
 			</div>
 			<div v-if="item.type === 1" class="message-actions">
-				<Link
-					:href="'/messages/write/' + item.from"
+				<SendMessagePopup
+					:id="item.from"
 					class="message-action"
 					:aria-label="$t('pages.messages.row.reply_title')"
 					:title="$t('pages.messages.row.reply_title')"
 				>
 					<MessageIcon name="reply"/>
-				</Link>
-				<Link
-					:href="'/messages/write/' + item.from + '?quote=' + item.id"
+				</SendMessagePopup>
+				<SendMessagePopup
+					:id="item.from"
+					:quote="item.id"
 					class="message-action"
 					:aria-label="$t('pages.messages.row.quote_title')"
 					:title="$t('pages.messages.row.quote_title')"
 				>
 					<MessageIcon name="quote"/>
-				</Link>
+				</SendMessagePopup>
 				<button
 					type="button"
 					class="message-action message-report"
@@ -63,14 +63,15 @@
 <script setup>
 	import MessageIcon from '~/components/Page/Messages/MessageIcon.vue';
 	import useState from '~/composables/useState.js';
-	import { Link, useForm } from '@inertiajs/vue3';
+	import { useForm } from '@inertiajs/vue3';
+	import SendMessagePopup from './SendMessagePopup.vue';
 	import TextViewer from '~/components/TextViewer.vue';
 	import { sanitizeHtml } from '~/utils/parser.js';
 	import { useI18n } from 'vue-i18n';
 	import { openConfirmModal } from '~/composables/useModals.js';
 	import { computed } from 'vue';
 	import { useSuccessNotification } from '~/composables/useToast.js';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import PlayerPopup from '~/components/Page/Players/PlayerPopup.vue';
 
 	const { t } = useI18n();
 

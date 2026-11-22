@@ -1,9 +1,9 @@
 <template>
 	<div class="resource-panel-item resource-energy">
 		<Popper>
-			<ModalLink navigate href="/info/4" :title="$t('resources.energy')" class="resource-panel-item-icon">
+			<InfoPopup :id="4" :title="$t('resources.energy')" class="resource-panel-item-icon">
 				<ResourceIcon code="energy" aria-hidden="true" focusable="false"/>
-			</ModalLink>
+			</InfoPopup>
 			<template #content>
 				<div class="resource-panel-item-tooltip">
 					<div class="resource-panel-item-tooltip-title">{{ $t('resources.energy') }}</div>
@@ -34,7 +34,7 @@
 <script setup>
 	import ResourceIcon from '~/components/ResourceIcon.vue';
 	import Popper from '~/components/Popper.vue';
-	import { ModalLink } from '@inertiaui/modal-vue';
+	import InfoPopup from '~/components/Page/Info/InfoPopup.vue';
 
 	defineProps({
 		resource: {
