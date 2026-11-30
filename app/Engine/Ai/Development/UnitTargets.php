@@ -32,22 +32,31 @@ class UnitTargets
 		406 => ['mine' => 24, 'divisor' => 60, 'minimum' => 1, 'score' => 50],
 	];
 
+	private const array SHIELDS = [
+		407 => ['mine' => 10, 'reason' => 'Small shield dome'],
+		408 => ['mine' => 18, 'reason' => 'Large shield dome'],
+	];
+
 	/** @return array<int, array{count: int, score: int, reason: string}> */
 	public static function forDevelopment(int $metalLevel, StrategyType $strategy): array
 	{
 		$scale = max(1, ($metalLevel - 4) ** 2);
-		$military = match ($strategy) {
-			StrategyType::MILITARY => 1.5,
-			StrategyType::ECONOMY => 0.5,
-			StrategyType::BALANCED => 1.0,
-		};
 		$targets = [];
 
-		foreach ([
-			[self::SUPPORT, 1.0, 'Logistics and support fleet'],
-			[self::COMBAT, $military, 'Diversify the strike fleet'],
-			[self::DEFENSE, 1.0, 'Layered planetary defense'],
-		] as [$profiles, $factor, $reason]) {
+		$groups = [[self::SUPPORT, 1.0, 'Logistics and support fleet']];
+
+		if ($strategy !== StrategyType::MILITARY) {
+			$groups[] = [self::COMBAT, $strategy === StrategyType::ECONOMY ? 0.5 : 1.0, 'Diversify the strike fleet'];
+			$groups[] = [self::DEFENSE, 1.0, 'Layered planetary defense'];
+
+			foreach (self::SHIELDS as $id => $shield) {
+				if ($metalLevel >= $shield['mine']) {
+					$targets[$id] = ['count' => 1, 'score' => 55, 'reason' => $shield['reason']];
+				}
+			}
+		}
+
+		foreach ($groups as [$profiles, $factor, $reason]) {
 			foreach ($profiles as $id => $profile) {
 				if ($metalLevel < $profile['mine']) {
 					continue;
@@ -59,6 +68,26 @@ class UnitTargets
 					'reason' => $reason,
 				];
 			}
+		}
+
+		return $targets;
+	}
+
+	/** @return array<int, array{score: int, reason: string}> */
+	public static function forMilitaryShipyard(): array
+	{
+		$targets = [];
+
+		foreach (self::COMBAT as $id => $profile) {
+			$targets[$id] = ['score' => $profile['score'] + 25, 'reason' => 'Expand the strike fleet'];
+		}
+
+		foreach (self::DEFENSE as $id => $profile) {
+			$targets[$id] = ['score' => $profile['score'], 'reason' => 'Layered planetary defense'];
+		}
+
+		foreach (self::SHIELDS as $id => $shield) {
+			$targets[$id] = ['score' => 55, 'reason' => $shield['reason']];
 		}
 
 		return $targets;

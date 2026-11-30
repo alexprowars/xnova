@@ -116,7 +116,7 @@ class Unit
 
 		$this->queue->loadQueue();
 
-		if (config('game.log.units', false)) {
+		if (config('game.log.factory', false)) {
 			LogsHistory::create([
 				'user_id' 			=> $user->id,
 				'operation' 		=> 7,

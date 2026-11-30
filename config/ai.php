@@ -7,6 +7,8 @@ return [
 	'min_interval_seconds' => env('AI_MIN_INTERVAL_SECONDS', 300),
 	// Горизонт накопления, роста приоритета ожидающих целей и пересмотра развития.
 	'saving_horizon_hours' => 3,
+	// Максимальный срок окупаемости улучшения шахты для военного бота после старта.
+	'military_mine_payback_hours' => 14 * 24,
 	'max_batch' => 20,
 	'shipyard_hours' => 2,
 	'energy' => [

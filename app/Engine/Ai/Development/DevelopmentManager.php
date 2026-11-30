@@ -49,6 +49,8 @@ class DevelopmentManager
 		// Срочная стройка не блокирует остальные очереди накоплением на недели.
 		if (isset($nearby['build']) && $nearby['build']['score'] >= 700) {
 			$eligible = ['build' => $nearby['build']];
+		} elseif (!empty($plans['fleet']['save_for_unit'])) {
+			$eligible = ['fleet' => $plans['fleet']];
 		}
 
 		$primary = array_key_first($eligible);
@@ -178,6 +180,8 @@ class DevelopmentManager
 		$previous = $state['development_goals'][$planet->id][$category] ?? [];
 		$pending = [];
 		$candidates = [];
+		$militaryShipyard = $category === 'fleet' && $this->ai->strategy === StrategyType::MILITARY;
+		$reserved = null;
 
 		foreach ($items as $item) {
 			$entity = $planner->getEntity($item['id']);
@@ -197,19 +201,34 @@ class DevelopmentManager
 
 			// За горизонт ожидания цель получает прибавку, равную базовому приоритету шахты.
 			$item['priority'] = $item['score'] / (1 + ($wait + $duration) / $horizon) + 100 * $age / $horizon;
-			$item['nearby'] = $wait <= $horizon;
+			// Каждый час ожидания расширяет допустимый срок накопления ещё на час.
+			$continuedSaving = $militaryShipyard && !empty($goal['save_for_unit']);
+			$item['save_for_unit'] = $continuedSaving
+				|| ($militaryShipyard && $wait > $horizon && $wait <= $horizon + $age);
+			$item['nearby'] = $wait <= $horizon || $item['save_for_unit'];
 			$candidates[] = $item;
+
+			if ($continuedSaving) {
+				$reserved = $item;
+			}
 		}
 
 		// Удаляем завершённые и больше не нужные цели; новый уровень начинает ждать заново.
-		$state['development_goals'][$planet->id][$category] = $pending;
 		usort(
 			$candidates,
 			fn(array $a, array $b) => $b['nearby'] <=> $a['nearby']
 				?: $b['priority'] <=> $a['priority'] ?: $a['id'] <=> $b['id'],
 		);
 
-		return $candidates[0] ?? null;
+		$selected = $reserved ?? $candidates[0] ?? null;
+
+		if (!empty($selected['save_for_unit'])) {
+			$pending[$selected['id']]['save_for_unit'] = true;
+		}
+
+		$state['development_goals'][$planet->id][$category] = $pending;
+
+		return $selected;
 	}
 
 	private function collectPlans(
@@ -278,6 +297,13 @@ class DevelopmentManager
 		array &$state,
 	): array
 	{
+		if (!empty($item['save_for_unit'])) {
+			unset($state['shipyard_batch'][$planet->id]);
+			$item['count'] = 1;
+
+			return $item;
+		}
+
 		$entity = $planner->getEntity($item['id']);
 		$interval = max(60, (int) config('ai.min_interval_seconds', 300));
 		$batch = $state['shipyard_batch'][$planet->id] ?? null;

@@ -168,13 +168,14 @@ class StrategyPlanner
 		}
 
 		$this->loadUnits();
-		$this->planMines();
+		$metalLevel = $this->planet->getLevel(1);
+		$hasBasicIncome = $metalLevel >= 6 && $this->planet->getLevel(2) >= 4 && $this->planet->getLevel(3) >= 2;
+		$this->planMines($hasBasicIncome);
 
 		foreach ($this->fleetRequests as $id => $count) {
 			$this->addGoal($id, $count, 115, 'Fleet required by reconnaissance');
 		}
 
-		$metalLevel = $this->planet->getLevel(1);
 		$production = $this->planet->getProduction()->getResourceProduction();
 		$storage = $this->planet->getProduction()->getStorageCapacity();
 
@@ -196,7 +197,7 @@ class StrategyPlanner
 		}
 
 		// Сначала создаём доход, затем открываем инфраструктуру и флот.
-		if ($metalLevel < 6 || $this->planet->getLevel(2) < 4 || $this->planet->getLevel(3) < 2) {
+		if (!$hasBasicIncome) {
 			return;
 		}
 
@@ -269,6 +270,10 @@ class StrategyPlanner
 
 	private function planUnits(int $metalLevel): void
 	{
+		if ($this->strategy === StrategyType::MILITARY) {
+			$this->planMilitaryShipyard();
+		}
+
 		foreach (UnitTargets::forDevelopment($metalLevel, $this->strategy) as $id => $target) {
 			$this->addGoal($id, $target['count'], $target['score'], $target['reason']);
 		}
@@ -279,17 +284,33 @@ class StrategyPlanner
 			95,
 			'Espionage probes',
 		);
+	}
 
-		if ($metalLevel >= 10) {
-			$this->addGoal(407, 1, 55, 'Small shield dome');
+	private function planMilitaryShipyard(): void
+	{
+		$shipyardLevel = $this->planet->getLevel(21);
+		$batchSize = (int) config('ai.max_batch', 20);
+		$requiredShipyardLevel = 0;
+
+		foreach (UnitTargets::forMilitaryShipyard() as $id => $profile) {
+			$requirements = ObjectsFactory::get($id)->getRequeriments();
+			$requiredShipyardLevel = max($requiredShipyardLevel, $requirements[21]);
+
+			if ($shipyardLevel < $requirements[21]) {
+				continue;
+			}
+
+			// После каждой партии верфь может заказать следующую при том же уровне шахт.
+			$target = ($this->units[$id] ?? 0) + $batchSize;
+			$this->addGoal($id, $target, $profile['score'], $profile['reason']);
 		}
 
-		if ($metalLevel >= 18) {
-			$this->addGoal(408, 1, 55, 'Large shield dome');
+		if ($shipyardLevel < $requiredShipyardLevel) {
+			$this->addGoal(21, $shipyardLevel + 1, 85, 'Unlock new combat ships and defenses');
 		}
 	}
 
-	private function planMines(): void
+	private function planMines(bool $hasBasicIncome): void
 	{
 		$best = null;
 		$bestValue = 0.0;
@@ -323,6 +344,15 @@ class StrategyPlanner
 		}
 
 		$needed = $this->planet->energy_used + $bestEnergy;
+
+		if ($hasBasicIncome && $this->strategy === StrategyType::MILITARY
+			&& 1 / $bestValue > config('ai.military_mine_payback_hours')) {
+			if ($this->planet->energy < $this->planet->energy_used) {
+				$this->planEnergy($this->planet->energy_used, 1000, 'Restore energy for active mines');
+			}
+
+			return;
+		}
 
 		if ($this->planet->energy < $needed) {
 			$shortage = $this->planet->energy < $this->planet->energy_used;
