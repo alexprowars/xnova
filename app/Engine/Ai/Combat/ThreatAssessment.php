@@ -14,6 +14,8 @@ use Throwable;
 
 class ThreatAssessment
 {
+	public const MISSIONS = [MissionType::Attack, MissionType::Assault, MissionType::Destruction];
+
 	public function __construct(private Planet $planet, private RunContext $context)
 	{
 	}
@@ -23,7 +25,7 @@ class ThreatAssessment
 	{
 		return Fleet::query()
 			->where('mess', 0)
-			->whereIn('mission', [MissionType::Attack, MissionType::Assault, MissionType::Destruction])
+			->whereIn('mission', self::MISSIONS)
 			->where('start_date', '<=', now()->addMinutes($minutes ?? (int) config('ai.threat_minutes', 10)));
 	}
 

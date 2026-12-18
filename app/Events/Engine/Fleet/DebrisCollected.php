@@ -10,6 +10,8 @@ final readonly class DebrisCollected implements GameEvent
 		public int $userId,
 		public int $fleetId,
 		public int $planetId,
+		public int $galaxy,
+		public int $system,
 		public int $metal,
 		public int $crystal,
 	)

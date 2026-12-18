@@ -8,6 +8,7 @@ use App\Engine\Ai\Development\StrategyType;
 use App\Engine\Ai\Economy\ColonySupply;
 use App\Engine\Ai\Runtime\RunContext;
 use App\Engine\Ai\Runtime\TurnState;
+use App\Engine\Ai\World\DebrisMap;
 use App\Engine\Ai\World\TargetFinder;
 use App\Engine\Coordinates;
 use App\Engine\Entity\Ship;
@@ -20,13 +21,14 @@ use App\Models\Ai;
 use App\Models\Fleet;
 use App\Models\Planet;
 use Closure;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class FleetCommander
 {
+	public private(set) bool $waitingForSlot = false;
+
 	private array $reports = [];
 	private ?int $nextReconnaissance = null;
 	private StrategyType $strategy;
@@ -168,6 +170,7 @@ class FleetCommander
 		$reserve = !$emergency && $this->context->needsEscapeSlot($this->planet->user_id) ? 1 : 0;
 
 		if ($activeFleets >= $max - $reserve) {
+			$this->waitingForSlot = true;
 			$this->context->decision($this->planet->user_id, 'no_fleet_slot');
 
 			return false;
@@ -278,7 +281,7 @@ class FleetCommander
 				&& !Fleet::query()
 					->coordinates(FleetDirection::END, $target)
 					->where('mess', 0)
-					->whereIn('mission', [MissionType::Attack, MissionType::Assault, MissionType::Destruction])
+					->whereIn('mission', ThreatAssessment::MISSIONS)
 					->exists();
 		}
 
@@ -601,25 +604,16 @@ class FleetCommander
 			return;
 		}
 
-		$targets = Planet::query()
-			->where('galaxy', $this->planet->galaxy)
-			->where('planet_type', PlanetType::PLANET)
-			->whereBetween('system', [$this->planet->system - 10, $this->planet->system + 10])
-			->where(function (Builder $query) {
-				$query->where('debris_metal', '>', 0)->orWhere('debris_crystal', '>', 0);
-			})
-			->orderByRaw('ABS(`system` - ?)', [$this->planet->system])
-			->limit(10)
-			->get();
+		$fields = new DebrisMap()->nearby($this->planet);
 
-		foreach ($targets as $target) {
-			$coordinates = new Coordinates($target->galaxy, $target->system, $target->planet, PlanetType::DEBRIS);
+		foreach ($fields as $field) {
+			$coordinates = new Coordinates($this->planet->galaxy, $field['system'], $field['planet'], PlanetType::DEBRIS);
 
 			if ($this->flightExists($coordinates, [MissionType::Recycling])) {
 				continue;
 			}
 
-			$debris = $target->debris_metal + $target->debris_crystal;
+			$debris = $field['amount'];
 			$ships = [
 				209 => min(
 					$count,

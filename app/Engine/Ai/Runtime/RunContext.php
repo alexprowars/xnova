@@ -3,12 +3,11 @@
 namespace App\Engine\Ai\Runtime;
 
 use App\Engine\Ai\Combat\ThreatAssessment;
-use App\Engine\Ai\Economy\ResourceValue;
+use App\Engine\Ai\Combat\ThreatSchedule;
 use App\Engine\Ai\World\ColonizationMap;
-use App\Engine\Enums\MessageType;
+use App\Engine\Ai\World\SpyReports;
 use App\Models\Ai;
 use App\Models\Fleet;
-use App\Models\Message;
 use App\Models\Planet;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,14 +24,16 @@ class RunContext
 	private array $fleets = [];
 	private array $simulations = [];
 	private array $decisions = [];
-	private array $escapeSlots = [];
+	private ?array $escapeSlots = null;
 
 	public function needsEscapeSlot(int $userId): bool
 	{
-		return $this->escapeSlots[$userId] ??= ThreatAssessment::incoming((int) config('ai.reserve_slot_minutes', 30))
-			->where('target_user_id', $userId)
-			->whereNot('user_id', $userId)
-			->exists();
+		$this->escapeSlots ??= array_fill_keys(
+			new ThreatSchedule()->targets((int) config('ai.reserve_slot_minutes', 30)),
+			true,
+		);
+
+		return isset($this->escapeSlots[$userId]);
 	}
 
 	/** @return Collection<int, Fleet> */
@@ -108,11 +109,7 @@ class RunContext
 
 	public function reports(int $userId): array
 	{
-		if (!isset($this->reports[$userId])) {
-			$this->reports[$userId] = $this->loadReports($userId);
-		}
-
-		return $this->reports[$userId];
+		return $this->reports[$userId] ??= new SpyReports()->forPlayer($userId);
 	}
 
 	public function colonization(): ColonizationMap
@@ -124,6 +121,10 @@ class RunContext
 	{
 		// Если карта ещё не загружена, будущая загрузка уже увидит флот в БД.
 		$this->colonization?->recordFleet($fleet);
+
+		if (in_array($fleet->mission, ThreatAssessment::MISSIONS, true)) {
+			$this->escapeSlots = null;
+		}
 
 		if (isset($this->fleets[$fleet->user_id])) {
 			$this->fleets[$fleet->user_id]->put($fleet->id, $fleet);
@@ -142,77 +143,6 @@ class RunContext
 			$this->fleets[$userId],
 			$this->simulations[$userId],
 			$this->decisions[$userId],
-			$this->escapeSlots[$userId],
 		);
-	}
-
-	private function loadReports(int $userId): array
-	{
-		$reports = [];
-		$minimumProfit = (float) config('ai.min_raid_profit', 1000);
-		$messages = Message::query()
-			->where('user_id', $userId)
-			->where('type', MessageType::Spy)
-			->where('message->type', 'MissionEspionage')
-			->where('date', '>=', now()->subMinutes((int) config('ai.report_lifetime_minutes', 120)))
-			->orderByDesc('date')
-			->orderByDesc('id')
-			->limit(200)
-			->get(['date', 'message']);
-
-		foreach ($messages as $message) {
-			$data = $message->message['data'] ?? [];
-			$resourceRow = $data['rows'][0] ?? [];
-			$position = $resourceRow['planet'] ?? [];
-
-			if (empty($position)) {
-				continue;
-			}
-
-			$key = ($position['galaxy'] ?? 0) . ':'
-				. ($position['system'] ?? 0) . ':'
-				. ($position['planet'] ?? 0) . ':'
-				. ($position['type'] ?? 0);
-
-			if (isset($reports[$key])) {
-				continue;
-			}
-
-			$report = [
-				'date' => $message->date->timestamp,
-				'user_id' => $resourceRow['user']['id'] ?? null,
-				'resources' => $resourceRow['resources'] ?? [],
-				'units' => [],
-				'technologies' => [],
-				'technologies_known' => false,
-				'fleet_known' => false,
-				'defense_known' => false,
-			];
-
-			foreach ($data['rows'] ?? [] as $row) {
-				$title = $row['title'] ?? '';
-				$isFleet = $title === 'fleet_engine.espionage.fleet';
-				$isDefense = $title === 'fleet_engine.espionage.defense';
-				$isTech = $title === 'main.tech.100';
-				$report['fleet_known'] = $report['fleet_known'] || $isFleet;
-				$report['defense_known'] = $report['defense_known'] || $isDefense;
-				$report['technologies_known'] = $report['technologies_known'] || $isTech;
-
-				if (!$isFleet && !$isDefense && !$isTech) {
-					continue;
-				}
-
-				foreach ($row['items'] ?? [] as $item) {
-					$report[$isTech ? 'technologies' : 'units'][$item['id']] = (int) $item['lv'];
-				}
-			}
-
-			$report['raid_possible'] = $report['fleet_known']
-				&& $report['defense_known']
-				&& ResourceValue::loot($report['resources']) >= $minimumProfit;
-			$reports[$key] = $report;
-		}
-
-		return $reports;
 	}
 }

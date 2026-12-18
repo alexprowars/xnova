@@ -6,6 +6,7 @@ use App\Engine\Coordinates;
 use App\Engine\Entity\Model\FleetEntityCollection;
 use App\Engine\Enums\PlanetType;
 use App\Engine\Game;
+use App\Events\Engine\Fleet\FleetArrivalRescheduled;
 use App\Events\Engine\Fleet\FleetDispatched;
 use App\Exceptions\Exception;
 use App\Format;
@@ -170,7 +171,8 @@ class FleetSend
 			throw new Exception(__('fleet.mission_not_possible'));
 		}
 
-		if ($this->mission == MissionType::Recycling && $this->targetPlanet->debris_metal <= 0 && $this->targetPlanet->debris_crystal <= 0) {
+		if ($this->mission === MissionType::Recycling
+			&& (!$this->targetPlanet || ($this->targetPlanet->debris_metal <= 0 && $this->targetPlanet->debris_crystal <= 0))) {
 			throw new Exception(__('fleet.no_debris'));
 		}
 
@@ -449,12 +451,16 @@ class FleetSend
 
 		if ($this->assault && $fleetGroupTime && !empty($arrr)) {
 			foreach ($arrr as $row) {
-				Fleet::findOrFail($row['id'])
-					->update([
-						'start_date' => $fleetGroupTime,
-						'end_date' => $fleetGroupTime->addSeconds($row['end']->timestamp - $row['start']->timestamp),
-						'updated_at' => $fleetGroupTime,
-					]);
+				$participant = Fleet::findOrFail($row['id']);
+				$participant->update([
+					'start_date' => $fleetGroupTime,
+					'end_date' => $fleetGroupTime->addSeconds($row['end']->timestamp - $row['start']->timestamp),
+					'updated_at' => $fleetGroupTime,
+				]);
+
+				if ($participant->wasChanged('start_date')) {
+					event(new FleetArrivalRescheduled($participant));
+				}
 			}
 		}
 

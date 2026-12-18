@@ -9,6 +9,7 @@ use App\Engine\Ai\Development\StrategyType;
 use App\Engine\Ai\Fleet\FleetCommander;
 use App\Engine\Ai\Runtime\RunContext;
 use App\Engine\Ai\Runtime\TurnSchedule;
+use App\Engine\Ai\Runtime\TurnSignals;
 use App\Engine\Ai\Runtime\TurnState;
 use App\Engine\Enums\ItemType;
 use App\Engine\Enums\PlanetType;
@@ -29,6 +30,7 @@ class AiPlayer
 
 	public function run(bool $force = true, bool $woken = false): void
 	{
+		$signals = $woken ? TurnSignals::consume($this->ai->user_id) : null;
 		$user = $this->ai->user;
 		$schedule = new TurnSchedule($this->ai->id);
 
@@ -63,17 +65,23 @@ class AiPlayer
 
 		foreach ($planets as $planet) {
 			$timing = $turn->data['schedule'][$planet->id] ?? [];
-			$fleetDue = $force || $woken || ($timing['fleet_at'] ?? 0) <= now()->timestamp;
-			$developmentDue = $force || ($timing['development_at'] ?? 0) <= now()->timestamp;
+			$fleetDue = $force
+				|| ($timing['fleet_at'] ?? 0) <= now()->timestamp
+				|| $signals?->fleet($planet->id, $timing);
+			$developmentDue = $force
+				|| ($timing['development_at'] ?? 0) <= now()->timestamp
+				|| $signals?->development($planet->id);
+			$checkResources = !$developmentDue
+				&& isset($turn->data['resource_requests'][$planet->id])
+				&& $signals?->resources($planet->id);
 
-			if (!$fleetDue && !$developmentDue) {
+			if (!$fleetDue && !$developmentDue && !$checkResources) {
 				continue;
 			}
 
 			$planet->setRelation('user', $user);
 			$commander = $fleetDue ? new FleetCommander($planet, $this->ai, $this->context, $planets, $turn) : null;
 			$canFly = $commander?->canFly() ?? false;
-			$checkResources = $woken && !$developmentDue && isset($turn->data['resource_requests'][$planet->id]);
 
 			if ($developmentDue || $canFly || $checkResources) {
 				$planet->refreshProduction();
@@ -91,6 +99,7 @@ class AiPlayer
 				}
 
 				$schedule->scheduleFleet($planet, $turn, $canFly, $commander->idleUntil());
+				$turn->data['schedule'][$planet->id]['waiting_for_slot'] = $commander->waitingForSlot;
 			}
 
 			if ($developmentDue) {

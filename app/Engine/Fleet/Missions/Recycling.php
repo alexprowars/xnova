@@ -54,6 +54,8 @@ class Recycling extends BaseMission
 				$this->fleet->user_id,
 				$this->fleet->id,
 				$targetPlanet->id,
+				$targetPlanet->galaxy,
+				$targetPlanet->system,
 				$recycled['metal'],
 				$recycled['crystal'],
 			));

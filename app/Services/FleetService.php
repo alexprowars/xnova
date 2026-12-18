@@ -79,7 +79,13 @@ class FleetService
 				]);
 
 			if ($updated && ($debris['metal'] > 0 || $debris['crystal'] > 0)) {
-				event(new DebrisAdded($planetId, $debris['metal'], $debris['crystal']));
+				event(new DebrisAdded(
+					$planetId,
+					$coordinates->getGalaxy(),
+					$coordinates->getSystem(),
+					$debris['metal'],
+					$debris['crystal'],
+				));
 			}
 		}
 	}

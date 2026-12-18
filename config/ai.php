@@ -48,6 +48,7 @@ return [
 	'forecast_cache_seconds' => 600,
 	'world_cache_seconds' => 300,
 	'threat_minutes' => 10,
+	'threat_sync_minutes' => 5,
 	'reserve_slot_minutes' => 30,
 	'supply_surplus_fraction' => 0.5,
 	'min_supply_value' => 1000,

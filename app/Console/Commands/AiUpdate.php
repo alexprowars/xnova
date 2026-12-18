@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Engine\Ai\AiPlayer;
-use App\Engine\Ai\Combat\ThreatAssessment;
+use App\Engine\Ai\Combat\ThreatSchedule;
 use App\Engine\Ai\Runtime\RunContext;
 use App\Engine\Ai\Runtime\TurnSchedule;
 use App\Models\Ai;
@@ -29,13 +29,19 @@ class AiUpdate extends Command
 		$activity = $threatsOnly ? 'defense' : 'turn';
 		$lastAllowedTurn = now()->subSeconds(max(60, (int) config('ai.min_interval_seconds', 300)));
 
+		$targets = $threatsOnly ? new ThreatSchedule()->targets((int) config('ai.threat_minutes', 10)) : [];
+
+		if ($threatsOnly && empty($targets)) {
+			return;
+		}
+
 		$players = Ai::query()
 			->when(!$this->option('dry-run'), fn(Builder $query) => $query->select(['id', 'user_id']))
 			->where('active', true)
 			->when($this->option('user'), fn($query) => $query->where('user_id', $this->option('user')))
 			->when(
 				$threatsOnly,
-				fn(Builder $query) => $query->whereIn('user_id', ThreatAssessment::incoming()->select('target_user_id')),
+				fn(Builder $query) => $query->whereIn('user_id', $targets),
 			)
 			->when(
 				!$threatsOnly && !$force && !$this->option('dry-run'),
