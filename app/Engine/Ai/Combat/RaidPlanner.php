@@ -30,16 +30,18 @@ class RaidPlanner
 	}
 
 	/** @param list<array{target: Planet, report: array, weight: float}> $targets */
-	public function choose(array $targets): ?array
+	public function choose(array $targets, ?array $available = null): ?array
 	{
 		$composition = new FleetComposition($this->planet);
+		$available ??= $composition->available(true);
 		$candidates = [];
 
 		foreach ($targets as $target) {
 			$variants = [];
+			$coordinates = $target['target']->coordinates;
 
-			foreach ($composition->raids($target['report']) as $ships) {
-				$flight = new FlightPlan($this->planet, $target['target']->coordinates, $ships);
+			foreach ($composition->raids($target['report'], $available) as $ships) {
+				$flight = new FlightPlan($this->planet, $coordinates, $ships);
 
 				if (!$flight->isAffordable($this->planet, MissionType::Attack, 0.5)) {
 					$this->context->decision($this->planet->user_id, 'raid_fuel_or_distance');

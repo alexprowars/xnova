@@ -129,14 +129,26 @@ class TargetFinder
 			}
 		}
 
-		$bots = $this->context->bots();
+		if ($targets->isEmpty()) {
+			return [];
+		}
+
 		$activeHumansThreshold = (int) config('ai.active_humans_threshold', 10);
 		$preferBots = $activeHumansThreshold > 0 && $this->context->activeHumans() < $activeHumansThreshold;
-		$points = Statistic::query()
-			->where('stat_type', 1)
-			->where('stat_code', 1)
-			->whereIn('user_id', [...$targets->pluck('user_id')->all(), $this->planet->user_id])
-			->pluck('total_points', 'user_id');
+		$bots = $preferBots ? $this->context->bots() : [];
+		$protectionPoints = (int) config('game.noobprotectionPoints');
+		$protectionEnabled = config('game.noobprotection') && $protectionPoints > 0;
+		$factor = (int) config('game.noobprotectionFactor');
+		$points = [];
+
+		if ($protectionEnabled) {
+			$points = Statistic::query()
+				->where('stat_type', 1)
+				->where('stat_code', 1)
+				->whereIn('user_id', [...$targets->pluck('user_id')->all(), $this->planet->user_id])
+				->pluck('total_points', 'user_id');
+		}
+
 		$cappedTargets = LogsFleet::query()
 			->where('s_id', $this->planet->user_id)
 			->where('mission', MissionType::Attack)
@@ -146,8 +158,9 @@ class TargetFinder
 			->mapWithKeys(fn(LogsFleet $log) => [$log->e_galaxy . ':' . $log->e_system . ':' . $log->e_planet => true])
 			->all();
 		$eligible = [];
-		$distances = [];
+		$scores = [];
 		$distanceCalculator = new FleetCollection();
+		$origin = $this->planet->coordinates;
 
 		foreach ($targets as $target) {
 			$user = $target->user;
@@ -157,12 +170,10 @@ class TargetFinder
 				continue;
 			}
 
-			if (config('game.noobprotection') && (int) config('game.noobprotectionPoints') > 0
-				&& $user->onlinetime?->greaterThan(now()->subDays(7))) {
+			if ($protectionEnabled && $user->onlinetime?->greaterThan(now()->subDays(7))) {
 				$theirPoints = $points[$user->id] ?? 0;
-				$factor = (int) config('game.noobprotectionFactor');
 
-				if ($theirPoints < (int) config('game.noobprotectionPoints')
+				if ($theirPoints < $protectionPoints
 					|| ($factor > 0 && ($points[$this->planet->user_id] ?? 0) > $theirPoints * $factor)) {
 					continue;
 				}
@@ -174,23 +185,18 @@ class TargetFinder
 				continue;
 			}
 
-			$this->targetWeights[$target->id] = $preferBots && isset($bots[$user->id])
-				? (float) config('ai.bot_target_bonus', 3)
-				: 1.0;
-			$distances[$target->id] = $distanceCalculator->getDistance($this->planet->coordinates, $target->coordinates);
-			$eligible[] = $target;
+			$id = $target->id;
+			$weight = isset($bots[$user->id]) ? (float) config('ai.bot_target_bonus', 3) : 1.0;
+			$distance = $distanceCalculator->getDistance($origin, $target->coordinates);
+			$this->targetWeights[$id] = $weight;
+			$scores[$id] = $weight / (1 + $distance / 950);
+			$eligible[$id] = $target;
 		}
 
-		usort(
+		uksort(
 			$eligible,
-			function (Planet $a, Planet $b) use ($distances) {
-				$scoreA = $this->targetWeights[$a->id] / (1 + $distances[$a->id] / 950);
-				$scoreB = $this->targetWeights[$b->id] / (1 + $distances[$b->id] / 950);
-
-				return $scoreB <=> $scoreA
-					?: ($this->state['targets'][$a->id]['scouted_at'] ?? 0)
-						<=> ($this->state['targets'][$b->id]['scouted_at'] ?? 0);
-			},
+			fn(int $a, int $b) => $scores[$b] <=> $scores[$a]
+				?: ($this->state['targets'][$a]['scouted_at'] ?? 0) <=> ($this->state['targets'][$b]['scouted_at'] ?? 0),
 		);
 
 		$byGalaxy = [];

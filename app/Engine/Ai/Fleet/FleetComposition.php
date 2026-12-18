@@ -40,9 +40,9 @@ class FleetComposition
 	}
 
 	/** @return list<array<int, int>> */
-	public function raids(array $report): array
+	public function raids(array $report, ?array $available = null): array
 	{
-		$available = $this->available(true);
+		$available ??= $this->available(true);
 		$combat = array_diff_key($available, [202 => true, 203 => true]);
 		$loot = array_sum(array_intersect_key($report['resources'], ResourceValue::WEIGHTS)) / 2;
 		$variants = [];
@@ -76,7 +76,8 @@ class FleetComposition
 				$speeds[$id] = Ship::createEntity($id, 1, $this->planet)->getSpeed();
 			}
 
-			$fast = array_intersect_key($combat, array_filter($speeds, fn(int $speed) => $speed >= max($speeds) * 0.75));
+			$minimumSpeed = max($speeds) * 0.75;
+			$fast = array_intersect_key($combat, array_filter($speeds, fn(int $speed) => $speed >= $minimumSpeed));
 			$fast = $this->withCargo($fast, $available, $loot);
 			$variants[json_encode($fast, JSON_THROW_ON_ERROR)] = $fast;
 		}

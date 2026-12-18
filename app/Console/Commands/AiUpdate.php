@@ -28,6 +28,7 @@ class AiUpdate extends Command
 		$context = new RunContext();
 		$activity = $threatsOnly ? 'defense' : 'turn';
 		$players = Ai::query()
+			->when(!$this->option('dry-run'), fn(Builder $query) => $query->select(['id', 'user_id']))
 			->where('active', true)
 			->when($this->option('user'), fn($query) => $query->where('user_id', $this->option('user')))
 			->when(

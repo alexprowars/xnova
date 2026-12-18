@@ -91,7 +91,6 @@ class Planet extends Model
 	 */
 	public function prunable(): Builder
 	{
-		/** @phpstan-ignore-next-line  */
 		return static::query()->where('deleted_at', '<', now()->subWeek())->withTrashed();
 	}
 
@@ -239,6 +238,29 @@ class Planet extends Model
 		}
 
 		return $this->production;
+	}
+
+	public function hasReactorFuel(): bool
+	{
+		return $this->deuterium >= config('game.reactor_min_deuterium');
+	}
+
+	public function refreshProduction(): Production
+	{
+		if (isset($this->production)) {
+			$this->production->reset();
+
+			return $this->production;
+		}
+
+		$hadFuel = $this->hasReactorFuel();
+		$production = $this->getProduction();
+
+		if ($hadFuel !== $this->hasReactorFuel()) {
+			$production->reset();
+		}
+
+		return $production;
 	}
 
 	/** @return Attribute<array<int>, never> */

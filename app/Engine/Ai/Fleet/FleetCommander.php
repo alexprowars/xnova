@@ -12,6 +12,7 @@ use App\Engine\Coordinates;
 use App\Engine\Entity\Ship;
 use App\Engine\Enums\FleetDirection;
 use App\Engine\Enums\PlanetType;
+use App\Engine\Fleet\FleetCollection;
 use App\Engine\Fleet\MissionType;
 use App\Facades\Galaxy;
 use App\Models\Ai;
@@ -331,12 +332,21 @@ class FleetCommander
 
 		$ships = [208 => 1];
 		$searched = 0;
+		$origin = $this->planet->coordinates;
+		$distanceCalculator = new FleetCollection();
+		$unreachable = [];
 
 		foreach ($this->context->colonization()->candidates($this->planet->user_id) as $position) {
+			$distance = $distanceCalculator->getDistance($origin, $position);
+
+			if (isset($unreachable[$distance])) {
+				continue;
+			}
+
 			$flight = $this->flight($ships, $position);
 
-			if ($flight->capacity < 0 || $flight->fuel > $this->planet->deuterium
-				|| $flight->duration > FlightPlan::maxDuration(MissionType::Colonization)) {
+			if (!$flight->isAffordable($this->planet, MissionType::Colonization)) {
+				$unreachable[$distance] = true;
 				continue;
 			}
 
@@ -373,6 +383,9 @@ class FleetCommander
 				if ($this->send($target, MissionType::Colonization, $ships, $resources)) {
 					return;
 				}
+
+				$origin = $this->planet->coordinates;
+				$unreachable = [];
 			}
 		}
 	}
@@ -434,10 +447,12 @@ class FleetCommander
 		}
 	}
 
-	/** @param array<Planet> $targets */
-	private function attack(array $targets, TargetFinder $finder): void
+	private function raidCandidates(array $targets, TargetFinder $finder): array
 	{
-		$combatState = $this->combatState();
+		if (empty($this->reports)) {
+			return [];
+		}
+
 		$candidates = [];
 
 		foreach ($targets as $target) {
@@ -459,10 +474,25 @@ class FleetCommander
 			];
 		}
 
+		return $candidates;
+	}
+
+	/** @param array<Planet> $targets */
+	private function attack(array $targets, TargetFinder $finder): void
+	{
+		$candidates = $this->raidCandidates($targets, $finder);
+		$combatState = !empty($candidates) ? $this->combatState() : [];
+
+		if (empty($combatState['ships'])) {
+			$this->context->decision($this->planet->user_id, 'no_profitable_raid');
+
+			return;
+		}
+
 		$planner = new RaidPlanner($this->planet, $this->strategy, $this->context);
 
 		try {
-			$candidate = $planner->choose($candidates);
+			$candidate = $planner->choose($candidates, $combatState['ships']);
 		} catch (Throwable $exception) {
 			Log::warning('ai.forecast_failed', ['user_id' => $this->planet->user_id, 'exception' => $exception]);
 

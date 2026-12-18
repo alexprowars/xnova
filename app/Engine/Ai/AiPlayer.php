@@ -73,7 +73,7 @@ class AiPlayer
 			}
 
 			$planet->setRelation('user', $this->ai->user);
-			$planet->getProduction()->reset();
+			$planet->refreshProduction();
 
 			if ($fleetDue) {
 				$commander = new FleetCommander($planet, $this->ai, $this->context, $planets);
@@ -137,7 +137,7 @@ class AiPlayer
 
 		foreach ($planets as $planet) {
 			$planet->setRelation('user', $user);
-			$planet->getProduction()->reset();
+			$planet->refreshProduction();
 			new FleetCommander($planet, $this->ai, $this->context)->defend();
 		}
 
@@ -290,7 +290,7 @@ class AiPlayer
 
 		$planet->setRelation('user', $user);
 		$planet->setRelation('entities', $planet->entities()->lockForUpdate()->get());
-		$planet->getProduction()->reset();
+		$planet->refreshProduction();
 		$planet->checkUsedFields();
 		$planet->getProduction()->update();
 

@@ -36,6 +36,7 @@ return [
 	'crystal_basic_income' => env('GAME_PLANET_CRYSTAL_PRODUCTION', 15),
 	'deuterium_basic_income' => env('GAME_PLANET_DEUTERIUM_PRODUCTION', 0),
 	'energy_basic_income' => env('GAME_PLANET_ENERGY_PRODUCTION', 0),
+	'reactor_min_deuterium' => (int) env('GAME_REACTOR_MIN_DEUTERIUM', 100),
 	// Скорость строительства и исследований
 	'game_speed' => env('GAME_BASE_SPEED', 1),
 	// Скорость полётов

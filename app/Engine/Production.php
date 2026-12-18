@@ -136,7 +136,7 @@ class Production
 
 			$factor = null;
 
-			if ($object->getId() == 12 && $this->planet->deuterium < 100) {
+			if ($object->getId() == 12 && !$this->planet->hasReactorFuel()) {
 				$factor = 0;
 			}
 

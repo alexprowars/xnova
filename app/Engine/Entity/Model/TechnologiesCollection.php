@@ -11,16 +11,15 @@ class TechnologiesCollection extends Collection
 {
 	public function getByEntityId(int $id): TechnologiesEntity
 	{
-		$entity = $this->firstWhere('id', $id);
-
-		if ($entity) {
-			return $entity;
+		foreach ($this->items as $entity) {
+			if ($entity->id === $id) {
+				return $entity;
+			}
 		}
 
-		$enitity = TechnologiesEntity::create($id);
+		$entity = TechnologiesEntity::create($id);
+		$this->add($entity);
 
-		$this->add($enitity);
-
-		return $enitity;
+		return $entity;
 	}
 }

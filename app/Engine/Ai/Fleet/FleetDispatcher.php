@@ -48,7 +48,9 @@ class FleetDispatcher
 				$speed,
 			): ?Fleet {
 				$user = User::query()->lockForUpdate()->find($this->ai->user_id);
-				$this->planet->refreshForUpdate();
+				$this->planet->unsetRelation('user')
+					->unsetRelation('entities')
+					->refreshForUpdate();
 
 				if (!$user || $user->isVacation() || $user->blocked_at || $this->planet->trashed()
 					|| $this->planet->destroyed_at
@@ -59,7 +61,7 @@ class FleetDispatcher
 
 				$this->planet->setRelation('user', $user);
 				$this->planet->setRelation('entities', $this->planet->entities()->lockForUpdate()->get());
-				$this->planet->getProduction()->reset();
+				$this->planet->refreshProduction();
 
 				if ($validate && !$validate()) {
 					return null;
@@ -106,8 +108,8 @@ class FleetDispatcher
 		} catch (Exception $exception) {
 			// Проверка миссии могла отклонить полёт после изменения игрового состояния.
 			$this->planet->refresh();
-			$this->planet->load('entities', 'user');
-			$this->planet->getProduction()->reset();
+			$this->planet->loadMissing('entities', 'user');
+			$this->planet->refreshProduction();
 			Log::debug('ai.fleet_rejected', [
 				'user_id' => $this->planet->user_id,
 				'mission' => $mission->name,

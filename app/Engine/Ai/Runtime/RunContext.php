@@ -39,7 +39,11 @@ class RunContext
 	{
 		return $this->fleets[$userId] ??= Fleet::query()
 			->where('user_id', $userId)
-			->get()
+			->get([
+				'id', 'user_id', 'mission', 'mess',
+				'end_galaxy', 'end_system', 'end_planet', 'end_type',
+				'resource_metal', 'resource_crystal', 'resource_deuterium',
+			])
 			->keyBy('id');
 	}
 

@@ -42,11 +42,9 @@ class BattleForecast
 		}
 
 		$defender = $this->opponent($target->user_id, $origin->user, $report);
-		$signature = $this->signature($origin);
-		unset($signature['units']);
 		$key = $this->cacheKey([
 			'raid',
-			$signature,
+			$this->signature($origin, includeUnits: false),
 			$target->user_id,
 			$flight->ships,
 			$defenders,
@@ -166,13 +164,13 @@ class BattleForecast
 		return true;
 	}
 
-	public function signature(Planet $planet): array
+	public function signature(Planet $planet, bool $includeUnits = true): array
 	{
 		$user = $planet->user;
 
 		return [
 			'user_id' => $user->id,
-			'units' => $planet->entities->pluck('amount', 'entity_id')->sortKeys()->all(),
+			...($includeUnits ? ['units' => $planet->entities->pluck('amount', 'entity_id')->sortKeys()->all()] : []),
 			'technologies' => $user->technologies->pluck('level', 'id')
 				->filter()
 				->sortKeys()

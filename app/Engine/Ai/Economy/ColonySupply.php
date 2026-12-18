@@ -35,8 +35,7 @@ class ColonySupply
 			}
 
 			$incoming = $this->incomingResources($colony);
-			$colony->getProduction()->reset();
-			$production = $colony->getProduction()->getResourceProduction();
+			$production = $colony->refreshProduction()->getResourceProduction();
 			$resources = [];
 
 			foreach (ResourceValue::WEIGHTS as $resource => $weight) {

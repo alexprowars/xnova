@@ -13,10 +13,12 @@ class PlanetEntityCollection extends Collection
 {
 	public function getByEntityId(BaseObject $object): ?PlanetEntity
 	{
-		$entity = $this->firstWhere('entity_id', $object->getId());
+		$id = $object->getId();
 
-		if ($entity) {
-			return $entity;
+		foreach ($this->items as $entity) {
+			if ($entity->entity_id == $id) {
+				return $entity;
+			}
 		}
 
 		return null;
