@@ -24,10 +24,10 @@ readonly class FlightPlan
 	)
 	{
 		$fleet = FleetCollection::createFromArray($ships, $origin);
-		$distance = $fleet->getDistance($origin->coordinates, $target);
-		$this->duration = $fleet->getDuration($speed, $distance);
-		$this->fuel = $fleet->getConsumption($this->duration, $distance);
-		$this->capacity = $fleet->getStorage() - $this->fuel;
+		$flight = $fleet->calculateFlight($origin->coordinates, $target, $speed);
+		$this->duration = $flight->duration;
+		$this->fuel = $flight->fuel;
+		$this->capacity = $flight->capacity;
 		$cost = 0.0;
 
 		foreach ($fleet as $ship) {

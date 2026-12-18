@@ -11,16 +11,21 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class PlanetEntityCollection extends Collection
 {
+	private array $indexedItems = [];
+	private array $byEntityId = [];
+
 	public function getByEntityId(BaseObject $object): ?PlanetEntity
 	{
-		$id = $object->getId();
+		if ($this->indexedItems !== $this->items) {
+			$this->byEntityId = [];
 
-		foreach ($this->items as $entity) {
-			if ($entity->entity_id == $id) {
-				return $entity;
+			foreach ($this->items as $entity) {
+				$this->byEntityId[$entity->entity_id] ??= $entity;
 			}
+
+			$this->indexedItems = $this->items;
 		}
 
-		return null;
+		return $this->byEntityId[$object->getId()] ?? null;
 	}
 }

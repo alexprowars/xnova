@@ -5,6 +5,7 @@ namespace App\Engine\Fleet;
 use App\Engine\Coordinates;
 use App\Engine\Entity\Ship;
 use App\Engine\Game;
+use App\Exceptions\Exception;
 use App\Models\Planet;
 use Illuminate\Support\Collection;
 
@@ -52,22 +53,49 @@ class FleetCollection extends Collection
 		return 5;
 	}
 
-	public function getDuration(int $speed, int $distance): int
+	public function calculateFlight(Coordinates $origin, Coordinates $target, int $speed): Flight
 	{
-		return (int) round(((35000 / $speed) * sqrt($distance * 10 / $this->getSpeed()) + 10) / Game::getSpeed('fleet'));
+		$shipSpeeds = [];
+
+		foreach ($this->items as $key => $ship) {
+			$shipSpeeds[$key] = $ship->getSpeed();
+		}
+
+		$fleetSpeed = empty($shipSpeeds) ? 0 : min($shipSpeeds);
+
+		if ($fleetSpeed <= 0) {
+			throw new Exception(__('fleet.immobile_ships'));
+		}
+
+		$distance = $this->getDistance($origin, $target);
+		$duration = $this->getDuration($speed, $distance, $fleetSpeed);
+		$fuel = $this->getConsumption($duration, $distance, $shipSpeeds);
+
+		return new Flight($distance, $fleetSpeed, $duration, $fuel, $this->getStorage() - $fuel);
 	}
 
-	public function getConsumption(int $duration, int $distance): int
+	public function getDuration(int $speed, int $distance, ?int $fleetSpeed = null): int
+	{
+		$fleetSpeed ??= $this->getSpeed();
+
+		return (int) round(((35000 / $speed) * sqrt($distance * 10 / $fleetSpeed) + 10) / Game::getSpeed('fleet'));
+	}
+
+	public function getConsumption(int $duration, int $distance, array $shipSpeeds = []): int
 	{
 		$duration = max($duration, 2);
+		$gameSpeed = Game::getSpeed('fleet');
+		$consumption = 0;
 
-		$consumption = $this
-			->filter(fn(Ship $item) => $item->getLevel() > 0)
-			->reduce(function ($total, Ship $item) use ($duration, $distance) {
-				$speed = 35000 / ($duration * Game::getSpeed('fleet') - 10) * sqrt($distance * 10 / $item->getSpeed());
+		foreach ($this->items as $key => $ship) {
+			if ($ship->getLevel() <= 0) {
+				continue;
+			}
 
-				return $total + (($item->getConsumption() * $item->getLevel()) * $distance / 35000 * ((($speed / 10) + 1) ** 2));
-			}, 0);
+			$shipSpeed = $shipSpeeds[$key] ?? $ship->getSpeed();
+			$speed = 35000 / ($duration * $gameSpeed - 10) * sqrt($distance * 10 / $shipSpeed);
+			$consumption += $ship->getConsumption() * $ship->getLevel() * $distance / 35000 * (($speed / 10 + 1) ** 2);
+		}
 
 		return max((int) round($consumption), 1);
 	}

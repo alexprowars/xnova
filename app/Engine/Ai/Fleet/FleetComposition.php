@@ -12,6 +12,10 @@ use App\Models\Planet;
 
 class FleetComposition
 {
+	private array $unitValues = [];
+	private array $speeds = [];
+	private array $capacities = [];
+
 	public function __construct(private Planet $planet)
 	{
 	}
@@ -46,16 +50,8 @@ class FleetComposition
 		$combat = array_diff_key($available, [202 => true, 203 => true]);
 		$loot = array_sum(array_intersect_key($report['resources'], ResourceValue::WEIGHTS)) / 2;
 		$variants = [];
-		$defenderValue = 0.0;
-		$combatValue = 0.0;
-
-		foreach ($report['units'] as $id => $count) {
-			$defenderValue += ResourceValue::sum(ObjectsFactory::get($id)->getPrice()) * $count;
-		}
-
-		foreach ($combat as $id => $count) {
-			$combatValue += ResourceValue::sum(ObjectsFactory::get($id)->getPrice()) * $count;
-		}
+		$defenderValue = $this->unitValue($report['units']);
+		$combatValue = $this->unitValue($combat);
 
 		$fraction = min(1.0, max(0.01, $defenderValue * (float) config('ai.combat_margin', 1.15) / max(1, $combatValue)));
 
@@ -70,12 +66,11 @@ class FleetComposition
 		}
 
 		if (!empty($combat)) {
-			$speeds = [];
-
 			foreach ($combat as $id => $count) {
-				$speeds[$id] = Ship::createEntity($id, 1, $this->planet)->getSpeed();
+				$this->speeds[$id] ??= Ship::createEntity($id, 1, $this->planet)->getSpeed();
 			}
 
+			$speeds = array_intersect_key($this->speeds, $combat);
 			$minimumSpeed = max($speeds) * 0.75;
 			$fast = array_intersect_key($combat, array_filter($speeds, fn(int $speed) => $speed >= $minimumSpeed));
 			$fast = $this->withCargo($fast, $available, $loot);
@@ -85,27 +80,45 @@ class FleetComposition
 		return array_values($variants);
 	}
 
+	private function unitValue(array $units): float
+	{
+		$total = 0.0;
+
+		foreach ($units as $id => $count) {
+			$this->unitValues[$id] ??= ResourceValue::sum(ObjectsFactory::get($id)->getPrice());
+			$total += $this->unitValues[$id] * $count;
+		}
+
+		return $total;
+	}
+
+	private function capacity(int $id): int
+	{
+		return $this->capacities[$id] ??= Ship::createEntity($id, 1, $this->planet)->getStorage();
+	}
+
 	private function withCargo(array $ships, array $available, float $loot): array
 	{
 		$capacity = 0;
+		$requiredCapacity = $loot * 1.05;
 
 		foreach ($ships as $id => $count) {
-			$capacity += Ship::createEntity($id, 1, $this->planet)->getStorage() * $count;
+			$capacity += $this->capacity($id) * $count;
 		}
 
 		foreach ([203, 202] as $id) {
-			$count = min(
-				$available[$id] ?? 0,
-				max(
-					0,
-					(int) ceil(($loot * 1.05 - $capacity) / max(1, Ship::createEntity($id, 1, $this->planet)->getStorage())),
-				),
-			);
-
-			if ($count > 0) {
-				$ships[$id] = $count;
-				$capacity += Ship::createEntity($id, 1, $this->planet)->getStorage() * $count;
+			if ($capacity >= $requiredCapacity) {
+				break;
 			}
+
+			if (($available[$id] ?? 0) <= 0) {
+				continue;
+			}
+
+			$storage = $this->capacity($id);
+			$needed = (int) ceil(($requiredCapacity - $capacity) / max(1, $storage));
+			$ships[$id] = min($available[$id], $needed);
+			$capacity += $storage * $ships[$id];
 		}
 
 		ksort($ships);

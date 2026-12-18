@@ -21,10 +21,12 @@ class Queue extends Command
 			->where('date_end', '<=', now()->addSeconds(5))
 			->where(function ($query) {
 				$query->where('type', '!=', QueueType::SHIPYARD)
-					->orWhereIn('id', Models\Queue::query()
-						->selectRaw('MIN(id)')
+					->orWhereNotExists(Models\Queue::query()
+						->from('queues as earlier')
+						->selectRaw('1')
 						->where('type', QueueType::SHIPYARD)
-						->groupBy('planet_id'));
+						->whereColumn('earlier.planet_id', 'queues.planet_id')
+						->whereColumn('earlier.id', '<', 'queues.id'));
 			})
 			->groupBy('planet_id')
 			->pluck('planet_id');

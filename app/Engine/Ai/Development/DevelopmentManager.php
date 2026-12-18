@@ -101,7 +101,7 @@ class DevelopmentManager
 
 			if ($count >= ($item['minimum_count'] ?? 1) && $entity->isAvailable()
 				&& $entity->canConstruct()) {
-				$added = $queue->add(ObjectsFactory::get($item['id']), $count);
+				$added = $queue->addLocked(ObjectsFactory::get($item['id']), $count);
 
 				if ($added) {
 					$this->context->decision($planet->user_id, 'development_started');

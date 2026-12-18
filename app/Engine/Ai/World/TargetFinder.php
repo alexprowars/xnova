@@ -28,6 +28,13 @@ class TargetFinder
 		return $this->targetWeights[$planetId] ?? 1.0;
 	}
 
+	public static function filterOwners(Builder $query): void
+	{
+		$query->whereNull('vacation')
+			->whereNull('blocked_at')
+			->whereDoesntHave('roles');
+	}
+
 	/** @return list<Planet> */
 	public function find(): array
 	{
@@ -82,16 +89,11 @@ class TargetFinder
 	{
 		$query = Planet::query()
 			->select(['id', 'user_id', 'galaxy', 'system', 'planet', 'planet_type'])
-			->with('user:id,username,onlinetime')
 			->whereNot('user_id', $this->planet->user_id)
 			->where('planet_type', PlanetType::PLANET)
 			->whereNull('destroyed_at')
-			->whereHas(
-				'user',
-				function (Builder $query) {
-					$query->whereNull('vacation')->whereNull('blocked_at')->whereDoesntHave('roles');
-				},
-			);
+			->whereHas('user', self::filterOwners(...));
+
 		/** @var Collection<int, Planet> $targets */
 		$targets = new Collection();
 		$firstGalaxy = max(1, $this->planet->galaxy - $galaxyRadius);
@@ -118,7 +120,7 @@ class TargetFinder
 					->limit($targetLimit * 5)
 					->get();
 
-				if ($sample->count() < $targetLimit * 5) {
+				if ($pivot > 1 && $sample->count() < $targetLimit * 5) {
 					$sample = $sample->merge($galaxyQuery->where('id', '<', $pivot)
 						->orderBy('id')
 						->limit($targetLimit * 5 - $sample->count())
@@ -132,6 +134,8 @@ class TargetFinder
 		if ($targets->isEmpty()) {
 			return [];
 		}
+
+		$targets->load('user:id,username,onlinetime');
 
 		$activeHumansThreshold = (int) config('ai.active_humans_threshold', 10);
 		$preferBots = $activeHumansThreshold > 0 && $this->context->activeHumans() < $activeHumansThreshold;
@@ -164,6 +168,10 @@ class TargetFinder
 
 		foreach ($targets as $target) {
 			$user = $target->user;
+
+			if (!$user) {
+				continue;
+			}
 
 			$key = $target->galaxy . ':' . $target->system . ':' . $target->planet;
 			if (isset($cappedTargets[$key])) {

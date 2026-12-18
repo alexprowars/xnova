@@ -19,6 +19,7 @@ use App\Models\Planet;
 use App\Notifications\SystemMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use LogicException;
 
 class QueueManager
 {
@@ -60,6 +61,17 @@ class QueueManager
 		$this->research = false;
 	}
 
+	public function recordAdded(Models\Queue $item): void
+	{
+		$item->setRelation('planet', $this->planet);
+		$item->setRelation('user', $this->getUser());
+		$this->queue?->push($item);
+
+		if ($item->type === QueueType::RESEARCH) {
+			$this->research = $item;
+		}
+	}
+
 	public function getResearch(): ?Models\Queue
 	{
 		if ($this->research === false) {
@@ -91,6 +103,20 @@ class QueueManager
 		}
 
 		return null;
+	}
+
+	public function addLocked(BaseObject $element, int $count): ?Models\Queue
+	{
+		if (!$this->planet->getConnection()->transactionLevel() || $this->queue === null) {
+			throw new LogicException('A loaded queue and an active transaction are required.');
+		}
+
+		return match ($element->getType()) {
+			ItemType::BUILDING => new Queue\Build($this)->addLocked($element, false),
+			ItemType::TECH => new Queue\Tech($this)->addLocked($element),
+			ItemType::FLEET, ItemType::DEFENSE => new Queue\Unit($this)->addLocked($element, $count),
+			default => null,
+		};
 	}
 
 	public function delete(BaseObject $element, int $queueId = 0): void
@@ -384,8 +410,6 @@ class QueueManager
 				}
 			}
 		}
-
-		$this->loadQueue(true);
 
 		return true;
 	}

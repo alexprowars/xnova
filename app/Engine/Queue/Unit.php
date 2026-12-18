@@ -32,7 +32,7 @@ class Unit
 			});
 	}
 
-	protected function addLocked(BaseObject $element, int $count): ?Models\Queue
+	public function addLocked(BaseObject $element, int $count): ?Models\Queue
 	{
 		$planet = $this->queue->getPlanet();
 		$user = $this->queue->getUser();
@@ -114,7 +114,7 @@ class Unit
 			'level' => $count
 		]);
 
-		$this->queue->loadQueue();
+		$this->queue->recordAdded($item);
 
 		if (config('game.log.factory', false)) {
 			LogsHistory::create([
@@ -132,6 +132,6 @@ class Unit
 			]);
 		}
 
-		return $this->queue->get()->firstWhere('id', $item->id);
+		return $item;
 	}
 }

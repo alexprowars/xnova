@@ -147,10 +147,10 @@ class Planet extends Model
 
 	public function getLevel(int|string|BaseObject $entityId): int
 	{
-		return $this->getEntity($entityId)->amount ?? 0;
+		return $this->getEntity($entityId, create: false)->amount ?? 0;
 	}
 
-	public function getEntity(int|string|BaseObject $entityId): ?PlanetEntity
+	public function getEntity(int|string|BaseObject $entityId, bool $create = true): ?PlanetEntity
 	{
 		if (!($entityId instanceof BaseObject)) {
 			$entityId = Vars::getItemObject($entityId);
@@ -162,7 +162,7 @@ class Planet extends Model
 
 		$result = $this->entities->getByEntityId($entityId);
 
-		if (!$result) {
+		if (!$result && $create) {
 			$result = $this->entities()->make();
 			$result->entity_id = $entityId->getId();
 
@@ -211,7 +211,15 @@ class Planet extends Model
 			return;
 		}
 
+		if (count($amounts) === 1) {
+			$entityId = array_key_first($amounts);
+			$this->updateAmount($entityId, $amounts[$entityId], $isDifferent);
+
+			return;
+		}
+
 		$values = [];
+		$entities = [];
 
 		foreach ($amounts as $entityId => $amount) {
 			$entity = $this->getEntity($entityId);
@@ -220,15 +228,26 @@ class Planet extends Model
 				throw new Exception('update unknown entity');
 			}
 
-			$values[] = [
+			$entities[$entityId] = $entity;
+			$values[$entityId] = [
 				'id' => $entity->id,
 				'entity_id' => $entity->entity_id,
 				'amount' => $isDifferent ? $entity->amount + $amount : $amount,
 			];
 		}
 
-		$this->entities()->upsert($values, ['id'], ['amount']);
-		$this->unsetRelation('entities');
+		$this->entities()->upsert(array_values($values), ['id'], ['amount']);
+
+		foreach ($entities as $entityId => $entity) {
+			if (!$entity->exists) {
+				$this->unsetRelation('entities');
+
+				return;
+			}
+
+			$entity->amount = $values[$entityId]['amount'];
+			$entity->syncOriginalAttribute('amount');
+		}
 	}
 
 	public function getProduction(?CarbonImmutable $updateTime = null): Production

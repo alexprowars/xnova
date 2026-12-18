@@ -7,6 +7,7 @@ use App\Engine\Ai\Combat\ThreatAssessment;
 use App\Engine\Ai\Development\StrategyType;
 use App\Engine\Ai\Economy\ColonySupply;
 use App\Engine\Ai\Runtime\RunContext;
+use App\Engine\Ai\Runtime\TurnState;
 use App\Engine\Ai\World\TargetFinder;
 use App\Engine\Coordinates;
 use App\Engine\Entity\Ship;
@@ -28,7 +29,7 @@ class FleetCommander
 {
 	private array $reports = [];
 	private StrategyType $strategy;
-	private array $state;
+	private TurnState $turn;
 
 	/** @param Collection<int, Planet>|null $colonies */
 	public function __construct(
@@ -36,15 +37,11 @@ class FleetCommander
 		private Ai $ai,
 		private RunContext $context = new RunContext(),
 		private ?Collection $colonies = null,
+		?TurnState $turn = null,
 	)
 	{
 		$this->strategy = $ai->strategy;
-		$this->state = $ai->state ?? [];
-	}
-
-	public function getState(): array
-	{
-		return $this->state;
+		$this->turn = $turn ?? new TurnState($ai);
 	}
 
 	public function defend(): bool
@@ -54,9 +51,11 @@ class FleetCommander
 
 	public function run(): void
 	{
-		foreach ($this->state['targets'] ?? [] as $id => $target) {
-			if (max($target['scouted_at'] ?? 0, $target['attacked_at'] ?? 0) < now()->subDays(2)->timestamp) {
-				unset($this->state['targets'][$id]);
+		$expiresBefore = now()->subDays(2)->timestamp;
+
+		foreach ($this->turn->data['targets'] ?? [] as $id => $target) {
+			if (max($target['scouted_at'] ?? 0, $target['attacked_at'] ?? 0) < $expiresBefore) {
+				unset($this->turn->data['targets'][$id]);
 			}
 		}
 
@@ -83,7 +82,7 @@ class FleetCommander
 		}
 
 		$this->reports = $this->context->reports($this->planet->user_id);
-		$finder = new TargetFinder($this->planet, $this->context, $this->state);
+		$finder = new TargetFinder($this->planet, $this->context, $this->turn->data);
 		$targets = $finder->find();
 		$this->attack($targets, $finder);
 
@@ -114,7 +113,7 @@ class FleetCommander
 			&& $colony->planet_type === PlanetType::PLANET);
 	}
 
-	private function hasSlot(bool $fresh = false, bool $emergency = false): bool
+	private function hasSlot(?int $activeFleets = null, bool $emergency = false): bool
 	{
 		$max = 1 + $this->planet->user->getTechLevel('computer');
 
@@ -122,11 +121,10 @@ class FleetCommander
 			$max += 2;
 		}
 
-		$count = $fresh ? Fleet::query()->where('user_id', $this->planet->user_id)->count()
-			: $this->context->fleets($this->planet->user_id)->count();
+		$activeFleets ??= $this->context->fleets($this->planet->user_id)->count();
 		$reserve = !$emergency && $this->context->needsEscapeSlot($this->planet->user_id) ? 1 : 0;
 
-		if ($count >= $max - $reserve) {
+		if ($activeFleets >= $max - $reserve) {
 			$this->context->decision($this->planet->user_id, 'no_fleet_slot');
 
 			return false;
@@ -174,16 +172,13 @@ class FleetCommander
 			$mission,
 			$ships,
 			$resources,
-			fn() => $this->hasSlot(fresh: true, emergency: $emergency)
+			fn(int $activeFleets) => $this->hasSlot($activeFleets, $emergency)
 				&& $this->missionIsCurrent($target, $mission)
 				&& (!$validate || $validate()),
-			function () use ($onSent) {
-				if ($onSent) {
-					$onSent();
-				}
-
-				$this->ai->update(['state' => $this->state]);
-			},
+			$onSent ? function () use ($onSent) {
+				$onSent();
+				$this->turn->save();
+			} : null,
 			$speed,
 		);
 	}
@@ -274,26 +269,19 @@ class FleetCommander
 
 	private function targetIsCurrent(Planet $target): bool
 	{
-		if (($this->state['targets'][$target->id]['attacked_at'] ?? 0)
+		if (($this->turn->data['targets'][$target->id]['attacked_at'] ?? 0)
 				> now()->subMinutes((int) config('ai.attack_cooldown_minutes', 180))->timestamp) {
 			return false;
 		}
 
-		$current = Planet::query()
-			->with('user')
+		return Planet::query()
+			->whereKey($target->id)
 			->where('user_id', $target->user_id)
+			->whereNot('user_id', $this->planet->user_id)
 			->whereNull('destroyed_at')
 			->coordinates($target->coordinates)
-			->find($target->id);
-		$user = $current?->user;
-
-		if (!$user || $user->isVacation() || $user->blocked_at
-			|| $user->roles->isNotEmpty()
-			|| $user->id === $this->planet->user_id) {
-			return false;
-		}
-
-		return true;
+			->whereHas('user', TargetFinder::filterOwners(...))
+			->exists();
 	}
 
 	private function combatState(): array
@@ -396,7 +384,7 @@ class FleetCommander
 		$report = $this->reports[$key] ?? null;
 
 		if (!$report || $report['user_id'] !== $target->user_id
-			|| $report['date'] <= ($this->state['targets'][$target->id]['attacked_at'] ?? 0)
+			|| $report['date'] <= ($this->turn->data['targets'][$target->id]['attacked_at'] ?? 0)
 			|| $report['date'] < now()->subMinutes((int) config('ai.report_lifetime_minutes', 120))->timestamp) {
 			return null;
 		}
@@ -412,7 +400,7 @@ class FleetCommander
 		}
 
 		foreach ($targets as $target) {
-			$memory = $this->state['targets'][$target->id] ?? [];
+			$memory = $this->turn->data['targets'][$target->id] ?? [];
 			$report = $this->report($target);
 
 			if (($report && $report['fleet_known'] && $report['defense_known'])
@@ -432,8 +420,8 @@ class FleetCommander
 				[],
 				fn() => $this->targetIsCurrent($target),
 				function () use ($target, $count, $required) {
-					$this->state['targets'][$target->id] = array_merge(
-						$this->state['targets'][$target->id] ?? [],
+					$this->turn->data['targets'][$target->id] = array_merge(
+						$this->turn->data['targets'][$target->id] ?? [],
 						[
 							'scouted_at' => now()->timestamp,
 							'probes' => $count,
@@ -461,7 +449,7 @@ class FleetCommander
 			if (!$report
 				|| !$report['fleet_known']
 				|| !$report['defense_known']
-				|| ($this->state['targets'][$target->id]['attacked_at'] ?? 0)
+				|| ($this->turn->data['targets'][$target->id]['attacked_at'] ?? 0)
 					> now()->subMinutes((int) config('ai.attack_cooldown_minutes', 180))->timestamp
 				|| $this->flightExists($target->coordinates, [MissionType::Attack, MissionType::Assault])) {
 				continue;
@@ -500,7 +488,7 @@ class FleetCommander
 		}
 
 		if (!empty($planner->requests())) {
-			$this->state['fleet_requests'][$this->planet->id] = [
+			$this->turn->data['fleet_requests'][$this->planet->id] = [
 				'units' => $planner->requests(),
 				'expires_at' => now()->addMinutes((int) config('ai.report_lifetime_minutes', 120))->timestamp,
 			];
@@ -531,14 +519,14 @@ class FleetCommander
 					&& $profit >= (float) config('ai.min_raid_profit', 1000);
 			},
 			function () use ($target) {
-				$this->state['targets'][$target->id]['attacked_at'] = now()->timestamp;
+				$this->turn->data['targets'][$target->id]['attacked_at'] = now()->timestamp;
 			},
 		);
 	}
 
 	private function recycle(): void
 	{
-		if (($this->state['recycled_at'] ?? 0)
+		if (($this->turn->data['recycled_at'] ?? 0)
 			> now()->subMinutes((int) config('ai.recycle_cooldown_minutes', 180))->timestamp) {
 			return;
 		}
@@ -582,7 +570,7 @@ class FleetCommander
 					MissionType::Recycling,
 					$ships,
 					onSent: function () {
-						$this->state['recycled_at'] = now()->timestamp;
+						$this->turn->data['recycled_at'] = now()->timestamp;
 					},
 				)) {
 				return;
@@ -664,7 +652,7 @@ class FleetCommander
 
 	private function supplyColony(): void
 	{
-		$supply = new ColonySupply($this->planet, $this->context, $this->state['resource_requests'] ?? []);
+		$supply = new ColonySupply($this->planet, $this->context, $this->turn->data['resource_requests'] ?? []);
 		$plan = $supply->choose($this->colonies());
 
 		if (!$plan) {

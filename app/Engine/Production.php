@@ -2,7 +2,6 @@
 
 namespace App\Engine;
 
-use App\Engine\Enums\ItemType;
 use App\Engine\Enums\PlanetType;
 use App\Engine\Enums\Resources as ResourcesEnum;
 use App\Facades\Vars;
@@ -84,8 +83,14 @@ class Production
 
 		$resources = [];
 
+		$baseStorage = config('game.baseStorageSize', 0);
+		$storageBonus = $this->planet->user->bonus('storage');
+
 		foreach (Vars::getResources() as $res) {
-			$resources[$res] = floor((config('game.baseStorageSize', 0) + floor(50000 * round(1.6 ** $this->planet->getLevel($res . '_store')))) * $this->planet->user->bonus('storage'));
+			$level = $this->planet->getLevel($res . '_store');
+			$capacity = $baseStorage + floor(50000 * round(1.6 ** $level));
+
+			$resources[$res] = floor($capacity * $storageBonus);
 		}
 
 		$this->storage = new Resources($resources);
@@ -100,13 +105,12 @@ class Production
 		}
 
 		$resources = [];
+		$hasIncome = !$this->planet->user->isVacation()
+			&& !in_array($this->planet->planet_type, [PlanetType::MOON, PlanetType::MILITARY_BASE]);
+		$speed = $hasIncome ? Game::getSpeed('mine') : 0;
 
 		foreach (Vars::getResources() as $res) {
-			if (!$this->planet->user->isVacation() && !in_array($this->planet->planet_type, [PlanetType::MOON, PlanetType::MILITARY_BASE])) {
-				$resources[$res] = config('game.' . $res . '_basic_income', 0) * Game::getSpeed('mine');
-			} else {
-				$resources[$res] = 0;
-			}
+			$resources[$res] = config('game.' . $res . '_basic_income', 0) * $speed;
 		}
 
 		$this->basic = new Resources($resources);
@@ -125,20 +129,17 @@ class Production
 
 		$result = [];
 
-		$objects = Vars::getObjectsByType([ItemType::BUILDING, ItemType::FLEET]);
+		$entities = $this->planet->entities;
 
-		foreach ($objects as $object) {
-			$entity = $this->planet->getEntityUnit($object->getId());
+		foreach (Vars::getProductionObjects() as $object) {
+			$item = $entities->getByEntityId($object);
 
-			if (!$entity || $entity->getLevel() <= 0) {
+			if (!$item || $item->amount <= 0) {
 				continue;
 			}
 
-			$factor = null;
-
-			if ($object->getId() == 12 && !$this->planet->hasReactorFuel()) {
-				$factor = 0;
-			}
+			$factor = $object->getId() === 12 && !$this->planet->hasReactorFuel() ? 0 : $item->getFactor();
+			$entity = EntityFactory::get($object->getId(), $item->amount, $this->planet);
 
 			$production = $entity->getProduction($factor);
 

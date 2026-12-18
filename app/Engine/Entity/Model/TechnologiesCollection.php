@@ -9,17 +9,27 @@ use Illuminate\Support\Collection;
  */
 class TechnologiesCollection extends Collection
 {
+	private array $indexedItems = [];
+	private array $byId = [];
+
 	public function getByEntityId(int $id): TechnologiesEntity
 	{
-		foreach ($this->items as $entity) {
-			if ($entity->id === $id) {
-				return $entity;
+		if ($this->indexedItems !== $this->items) {
+			$this->byId = [];
+
+			foreach ($this->items as $entity) {
+				$this->byId[$entity->id] ??= $entity;
 			}
+
+			$this->indexedItems = $this->items;
 		}
 
-		$entity = TechnologiesEntity::create($id);
-		$this->add($entity);
+		if (!isset($this->byId[$id])) {
+			$this->byId[$id] = TechnologiesEntity::create($id);
+			$this->add($this->byId[$id]);
+			$this->indexedItems = $this->items;
+		}
 
-		return $entity;
+		return $this->byId[$id];
 	}
 }

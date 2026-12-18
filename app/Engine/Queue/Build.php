@@ -35,7 +35,7 @@ class Build
 		});
 	}
 
-	protected function addLocked(BaseObject $element, bool $destroy): ?Models\Queue
+	public function addLocked(BaseObject $element, bool $destroy): ?Models\Queue
 	{
 		if ($destroy && in_array($element->getId(), [33, 41], true)) {
 			return null;
@@ -96,7 +96,7 @@ class Build
 				'level' => $build->amount + (!$destroy ? 1 : 0) + $queuedLevelChange
 			]);
 
-			$this->queue->loadQueue();
+			$this->queue->recordAdded($item);
 			$this->queue->nextBuildingQueue();
 
 			return $this->queue->get()->firstWhere('id', $item->id);

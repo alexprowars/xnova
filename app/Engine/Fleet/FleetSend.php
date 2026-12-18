@@ -18,10 +18,14 @@ use App\Models\LogsTransfer;
 use App\Models\Planet;
 use App\Models\Statistic;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 class FleetSend
 {
+	public private(set) Flight $flight;
+
 	protected ?Planet $targetPlanet = null;
 	protected ?Assault $assault = null;
 	protected array $fleetArray = [];
@@ -70,7 +74,7 @@ class FleetSend
 		$this->fleetSpeed = $value;
 	}
 
-	protected function verify(): void
+	protected function verify(int $flyingFleets): void
 	{
 		$maxPlanetPosition = (int) config('game.maxPlanetInSystem');
 
@@ -107,8 +111,6 @@ class FleetSend
 				throw new Exception(__('fleet.not_enough_ships'));
 			}
 		}
-
-		$flyingFleets = Fleet::query()->whereBelongsTo($this->planet->user)->count();
 
 		$maxFleets = 1 + $this->planet->user->getTechLevel('computer');
 
@@ -156,15 +158,15 @@ class FleetSend
 			}
 		}
 
-		$missions = [];
+		$mission = MissionFactory::getMission($this->mission);
 
-		foreach (MissionType::cases() as $m) {
-			if (MissionFactory::getMission($m)::isMissionPossible($this->planet, $this->target, $this->targetPlanet, $this->fleetArray, !empty($this->assault))) {
-				$missions[] = $m;
-			}
-		}
-
-		if (!in_array($this->mission, $missions)) {
+		if (!$mission::isMissionPossible(
+			$this->planet,
+			$this->target,
+			$this->targetPlanet,
+			$this->fleetArray,
+			$this->assault !== null,
+		)) {
 			throw new Exception(__('fleet.mission_not_possible'));
 		}
 
@@ -226,23 +228,19 @@ class FleetSend
 			}
 
 			if ($protection) {
-				$MyPoints = Statistic::select('total_points')
+				$points = Statistic::query()
 					->where('stat_type', 1)
 					->where('stat_code', 1)
-					->whereBelongsTo($this->planet->user)
-					->value('total_points') ?? 0;
+					->whereIn('user_id', [$this->planet->user_id, $targerUser->id])
+					->pluck('total_points', 'user_id');
+				$senderPoints = $points[$this->planet->user_id] ?? 0;
+				$targetPoints = $points[$targerUser->id] ?? 0;
 
-				$HePoints = Statistic::select('total_points')
-					->where('stat_type', 1)
-					->where('stat_code', 1)
-					->whereBelongsTo($targerUser)
-					->value('total_points') ?? 0;
-
-				if ($HePoints < $protectionPoints) {
+				if ($targetPoints < $protectionPoints) {
 					throw new Exception(__('fleet.noob_mess_n'));
 				}
 
-				if ($protectionFactor && $MyPoints > $HePoints * $protectionFactor) {
+				if ($protectionFactor && $senderPoints > $targetPoints * $protectionFactor) {
 					throw new Exception(__('fleet.player_too_weak'));
 				}
 			}
@@ -261,13 +259,13 @@ class FleetSend
 				throw new Exception(__('fleet.position_occupied'));
 			}
 
-			if ($this->targetPlanet && $this->targetPlanet->getLevel('ally_deposit') == 0 && $targerUser->id != $this->planet->user->id && $this->mission == MissionType::StayAlly) {
-				throw new Exception(__('fleet.alliance_depot_required'));
-			}
-
 			$isOwnPlanet = $this->targetPlanet && $this->targetPlanet->user_id == $this->planet->user_id;
 
 			if ($this->mission == MissionType::StayAlly) {
+				if (!$isOwnPlanet && $this->targetPlanet->getLevel('ally_deposit') == 0) {
+					throw new Exception(__('fleet.alliance_depot_required'));
+				}
+
 				$isSameAlliance = $this->planet->user->alliance_id && $targerUser->alliance_id == $this->planet->user->alliance_id;
 				$isFriends = Friend::hasFriends($this->planet->user, $targerUser);
 
@@ -305,31 +303,54 @@ class FleetSend
 			$this->planet->setRelation('entities', $this->planet->entities()->lockForUpdate()->get());
 
 			$this->planet->getProduction()->reset();
-			$this->planet->getProduction()->update(true);
 
-			$this->targetPlanet = Planet::query()->coordinates(new Coordinates($this->target->getGalaxy(), $this->target->getSystem(), $this->target->getPlanet()))
-				->whereIn('planet_type', $this->target->getType() == PlanetType::DEBRIS ? [PlanetType::PLANET, PlanetType::MILITARY_BASE] : [$this->target->getType()])
-				->first();
-
-			return $this->sendFleet();
+			return $this->sendLocked();
 		});
 	}
 
-	private function sendFleet(): Fleet
+	public function sendLocked(?Closure $validate = null, ?float $maxDuration = null): ?Fleet
 	{
-		$this->verify();
+		if (!$this->planet->getConnection()->transactionLevel()) {
+			throw new LogicException('Sending a fleet requires an active transaction.');
+		}
+
+		$flyingFleets = Fleet::query()->whereBelongsTo($this->planet->user)->count();
+
+		if ($validate && !$validate($flyingFleets)) {
+			return null;
+		}
+
+		$this->planet->getProduction()
+			->update(true);
+
+		$position = new Coordinates(
+			$this->target->getGalaxy(),
+			$this->target->getSystem(),
+			$this->target->getPlanet()
+		);
+
+		$types = $this->target->getType() === PlanetType::DEBRIS
+			? [PlanetType::PLANET, PlanetType::MILITARY_BASE]
+			: [$this->target->getType()];
+
+		$this->targetPlanet = Planet::query()
+			->coordinates($position)
+			->whereIn('planet_type', $types)
+			->first();
+
+		$this->verify($flyingFleets);
 
 		$fleet = new Fleet();
 
 		$fleetCollection = FleetCollection::createFromArray($this->fleetArray, $this->planet);
 
-		if ($fleetCollection->getSpeed() <= 0) {
-			throw new Exception(__('fleet.immobile_ships'));
-		}
+		$this->flight = $fleetCollection->calculateFlight($this->planet->coordinates, $this->target, $this->fleetSpeed);
+		$duration = $this->flight->duration;
+		$consumption = $this->flight->fuel;
 
-		$distance = $fleetCollection->getDistance($this->planet->coordinates, $this->target);
-		$duration = $fleetCollection->getDuration($this->fleetSpeed, $distance);
-		$consumption = $fleetCollection->getConsumption($duration, $distance);
+		if ($maxDuration !== null && $duration > $maxDuration) {
+			return null;
+		}
 
 		$fleetGroupTime = null;
 
@@ -367,12 +388,7 @@ class FleetSend
 			$StayTime = null;
 		}
 
-		$fleetStorage = $fleetCollection->getStorage();
-		$fleetStorage -= $consumption;
-
-		foreach ($this->fleetArray as $shipId => $count) {
-			$this->planet->updateAmount($shipId, -((int) $count), true);
-		}
+		$fleetStorage = $this->flight->capacity;
 
 		$TransMetal = max(0, (int) ($this->resources['metal'] ?? 0));
 		$TransCrystal = max(0, (int) ($this->resources['crystal'] ?? 0));
@@ -542,6 +558,8 @@ class FleetSend
 			'rounds' 				=> $rounds,
 			'updated_at' 			=> $fleet->start_date,
 		]);
+
+		$this->planet->updateAmounts(array_map(fn(int $count) => -$count, $this->fleetArray), true);
 
 		$fleet->save();
 

@@ -9,6 +9,7 @@ use App\Engine\Ai\Development\StrategyType;
 use App\Engine\Ai\Fleet\FleetCommander;
 use App\Engine\Ai\Runtime\RunContext;
 use App\Engine\Ai\Runtime\TurnSchedule;
+use App\Engine\Ai\Runtime\TurnState;
 use App\Engine\Enums\ItemType;
 use App\Engine\Enums\PlanetType;
 use App\Engine\QueueManager;
@@ -53,17 +54,15 @@ class AiPlayer
 			->get();
 
 		$hub = $planets->sortByDesc(fn(Planet $planet) => $planet->getLevel(31))->first();
-		$state = $this->ai->state ?? [];
+		$turn = new TurnState($this->ai);
 		$planetIds = array_fill_keys($planets->modelKeys(), true);
 
 		foreach (['schedule', 'development', 'development_goals', 'shipyard_batch', 'resource_requests', 'fleet_requests'] as $key) {
-			$state[$key] = array_intersect_key($state[$key] ?? [], $planetIds);
+			$turn->data[$key] = array_intersect_key($turn->data[$key] ?? [], $planetIds);
 		}
 
-		$this->ai->state = $state;
-
 		foreach ($planets as $planet) {
-			$timing = $this->ai->state['schedule'][$planet->id] ?? [];
+			$timing = $turn->data['schedule'][$planet->id] ?? [];
 			$fleetDue = $force || ($timing['fleet_at'] ?? 0) <= now()->timestamp;
 			$developmentDue = $force || ($timing['development_at'] ?? 0) <= now()->timestamp;
 
@@ -76,18 +75,16 @@ class AiPlayer
 			$planet->refreshProduction();
 
 			if ($fleetDue) {
-				$commander = new FleetCommander($planet, $this->ai, $this->context, $planets);
+				$commander = new FleetCommander($planet, $this->ai, $this->context, $planets, $turn);
 				$commander->run();
-				$state = $commander->getState();
-				$state['schedule'][$planet->id]['fleet_at'] = $schedule->nextRun('fleet')->timestamp;
-				$this->ai->state = $state;
+				$turn->data['schedule'][$planet->id]['fleet_at'] = $schedule->nextRun('fleet')->timestamp;
 			}
 
 			if ($developmentDue) {
-				$this->develop($planet, $hub, $planets, $schedule);
+				$this->develop($planet, $hub, $planets, $schedule, $turn);
 			}
 
-			$timing = $this->ai->state['schedule'][$planet->id] ?? [];
+			$timing = $turn->data['schedule'][$planet->id] ?? [];
 			$nextRun = $nextRun->min(now()->setTimestamp(min(
 				$timing['fleet_at'] ?? $nextRun->timestamp,
 				$timing['development_at'] ?? $nextRun->timestamp,
@@ -100,19 +97,13 @@ class AiPlayer
 
 		if ($this->hireOfficer()) {
 			$nextRun = $schedule->earliestRun();
-			$state = $this->ai->state ?? [];
 
 			foreach ($planets as $planet) {
-				$state['schedule'][$planet->id]['development_at'] = $nextRun->timestamp;
+				$turn->data['schedule'][$planet->id]['development_at'] = $nextRun->timestamp;
 			}
-
-			$this->ai->state = $state;
 		}
 
-		$this->ai->update([
-			'state' => $this->ai->state,
-			'next_run_at' => $nextRun->max($schedule->earliestRun()),
-		]);
+		$turn->save($nextRun->max($schedule->earliestRun()));
 	}
 
 	public function defend(): void
@@ -163,12 +154,13 @@ class AiPlayer
 			->get();
 		$hub = $planets->sortByDesc(fn(Planet $planet) => $planet->getLevel(31))->first();
 		$rows = [];
+		$initialState = $this->ai->state ?? [];
 
 		foreach ($planets as $planet) {
 			$planet->setRelation('user', $user);
 			$planet->getProduction()->getResourceProduction();
-			$state = $this->ai->state ?? [];
-			$planner = $this->planner($planet, $hub, $planets);
+			$state = $initialState;
+			$planner = $this->planner($planet, $hub, $planets, $state);
 
 			$goals = [
 				'build' => $planner->getRecommendations(ItemType::BUILDING),
@@ -206,45 +198,46 @@ class AiPlayer
 		?Planet $hub,
 		Collection $planets,
 		TurnSchedule $schedule,
+		TurnState $turn,
 	): void
 	{
-		$planner = $this->planner($planet, $hub, $planets);
+		$planner = $this->planner($planet, $hub, $planets, $turn->data);
 		$planner->prepare(onlyAvailableQueues: true);
 
-		$planet->getConnection()->transaction(function () use ($planet, $schedule, $planner) {
+		$planet->getConnection()->transaction(function () use ($planet, $schedule, $planner, $turn) {
 			$queue = $this->preparePlanet($planet);
 
 			if (!$queue) {
 				return;
 			}
 
-			$state = $this->ai->state ?? [];
-
 			if (!$planner->isCurrent()) {
 				// Перепланируем без блокировок в следующий ход развития.
-				$state['schedule'][$planet->id]['development_at'] = $schedule->nextRun('development')->timestamp;
-				$this->ai->state = $state;
+				$turn->data['schedule'][$planet->id]['development_at'] = $schedule->nextRun('development')->timestamp;
 
 				return;
 			}
 
 			$queue->loadQueue(true);
+			$initialCount = $queue->getCount();
 
-			$resourceHours = new DevelopmentManager($this->ai, $this->context)->develop($planet, $queue, $planner, $state);
+			$resourceHours = new DevelopmentManager($this->ai, $this->context)->develop($planet, $queue, $planner, $turn->data);
 
-			$state['schedule'][$planet->id]['development_at'] = $schedule->nextDevelopmentRun(
+			$turn->data['schedule'][$planet->id]['development_at'] = $schedule->nextDevelopmentRun(
 				$planet,
 				$queue,
 				$resourceHours,
 			)->timestamp;
-			$this->ai->update(['state' => $state]);
+
+			if ($queue->getCount() > $initialCount) {
+				$turn->save();
+			}
 		});
 	}
 
 	/** @param Collection<int, Planet> $planets */
-	private function planner(Planet $planet, ?Planet $hub, Collection $planets): StrategyPlanner
+	private function planner(Planet $planet, ?Planet $hub, Collection $planets, array $state): StrategyPlanner
 	{
-		$state = $this->ai->state ?? [];
 		$probes = max([7, ...array_column($state['targets'] ?? [], 'required_probes')]);
 		$request = $state['fleet_requests'][$planet->id] ?? [];
 		$units = ($request['expires_at'] ?? 0) > now()->timestamp ? $request['units'] : [];

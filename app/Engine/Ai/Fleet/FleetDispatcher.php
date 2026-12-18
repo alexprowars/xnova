@@ -63,23 +63,15 @@ class FleetDispatcher
 				$this->planet->setRelation('entities', $this->planet->entities()->lockForUpdate()->get());
 				$this->planet->refreshProduction();
 
-				if ($validate && !$validate()) {
-					return null;
-				}
-
-				$flight = new FlightPlan($this->planet, $target, $ships, $speed);
-
-				if ($flight->capacity < array_sum($resources)
-					|| $flight->fuel + ($resources['deuterium'] ?? 0) > $this->planet->deuterium
-					|| $flight->duration > FlightPlan::maxDuration($mission)) {
-					return null;
-				}
-
 				$sender = new FleetSend($this->planet, $target, $mission);
 				$sender->setFleets($ships);
 				$sender->setFleetSpeed($speed);
 				$sender->setResources($resources);
-				$fleet = $sender->send();
+				$fleet = $sender->sendLocked($validate, FlightPlan::maxDuration($mission));
+
+				if (!$fleet) {
+					return null;
+				}
 
 				if ($onSent) {
 					$onSent();

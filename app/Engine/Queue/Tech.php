@@ -35,7 +35,7 @@ class Tech
 			});
 	}
 
-	protected function addLocked(BaseObject $element): ?Models\Queue
+	public function addLocked(BaseObject $element): ?Models\Queue
 	{
 		$planet = $this->queue->getPlanet();
 		$user = $this->queue->getUser();
@@ -72,7 +72,7 @@ class Tech
 					'level' => $user->getTechLevel($element->getId()) + 1,
 				]);
 
-				$this->queue->loadQueue();
+				$this->queue->recordAdded($item);
 
 				if (config('game.log.research', false)) {
 					LogsHistory::create([
@@ -90,7 +90,7 @@ class Tech
 					]);
 				}
 
-				return $this->queue->get()->firstWhere('id', $item->id);
+				return $item;
 			}
 		}
 

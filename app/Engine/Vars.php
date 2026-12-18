@@ -11,6 +11,7 @@ class Vars
 	protected array $objects;
 	protected array $objectsMap;
 	protected array $objectsMapFlip;
+	private array $productionObjects;
 
 	public function __construct()
 	{
@@ -25,6 +26,15 @@ class Vars
 		$this->objects = array_map(fn(array $item) => ObjectsFactory::make($item), $objects);
 		$this->objectsMap = array_column($objects, 'code', 'id');
 		$this->objectsMapFlip = array_flip($this->objectsMap);
+		$this->productionObjects = array_filter(
+			$this->getObjectsByType([ItemType::BUILDING, ItemType::FLEET]),
+			fn(BaseObject $object) => !empty($object->getProduction()),
+		);
+	}
+
+	public function getProductionObjects(): array
+	{
+		return $this->productionObjects;
 	}
 
 	public function getName(int $id): ?string

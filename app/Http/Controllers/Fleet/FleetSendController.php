@@ -6,7 +6,6 @@ use App\Engine\Coordinates;
 use App\Engine\Enums\ItemType;
 use App\Engine\Enums\PlanetType;
 use App\Engine\Fleet;
-use App\Engine\Fleet\FleetCollection;
 use App\Engine\Fleet\MissionType;
 use App\Exceptions\Exception;
 use App\Exceptions\PageException;
@@ -94,20 +93,11 @@ class FleetSendController extends Controller
 			throw new PageException('<span class="error"><b>' . $e->getMessage() . '</b></span>');
 		}
 
-		$fleetCollection = FleetCollection::createFromArray($fleetArray, $this->planet);
-
-		$maxFleetSpeed = $fleetCollection->getSpeed();
-
-		$distance = $fleetCollection->getDistance($this->planet->coordinates, $target);
-		$duration = $fleetCollection->getDuration($fleetSpeedFactor, $distance);
-
-		$consumption = $fleetCollection->getConsumption($duration, $distance);
-
 		$result = [
 			'mission' => $fleet->mission->value,
-			'distance' => $distance,
-			'speed' => $maxFleetSpeed,
-			'consumption' => $consumption,
+			'distance' => $sender->flight->distance,
+			'speed' => $sender->flight->speed,
+			'consumption' => $sender->flight->fuel,
 			'from' => $this->planet->coordinates->toArray(),
 			'target' => $target->toArray(),
 			'start_date' => $fleet->start_date?->utc()->toAtomString(),
