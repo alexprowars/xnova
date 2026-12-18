@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Engine\Enums\AllianceAccess;
+use App\Events\Engine\Alliance\AllianceDisbanded;
+use App\Events\Engine\Alliance\AllianceMemberRemoved;
 use App\Models\Observers\AllianceObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
@@ -113,12 +115,23 @@ class Alliance extends Model implements HasMedia
 		return $this->rights[$method->value] ?? false;
 	}
 
+	public function disband(): void
+	{
+		if ($this->delete()) {
+			event(new AllianceDisbanded($this->user_id, $this->id));
+		}
+	}
+
 	public function deleteMember(int $userId): void
 	{
 		$this->decrement('total_members');
-		AllianceMember::query()->where('user_id', $userId)->delete();
+		$removed = AllianceMember::query()->where('user_id', $userId)->delete();
 
 		Planet::query()->where('user_id', $userId)->update(['alliance_id' => null]);
 		User::query()->where('id', $userId)->update(['alliance_id' => null, 'alliance_name' => null]);
+
+		if ($removed) {
+			event(new AllianceMemberRemoved($userId, $this->id));
+		}
 	}
 }

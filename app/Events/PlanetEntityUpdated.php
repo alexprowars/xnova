@@ -2,7 +2,6 @@
 
 namespace App\Events;
 
-use App\Models\Planet;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
@@ -12,20 +11,22 @@ class PlanetEntityUpdated implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
 	use Dispatchable;
 
-	public function __construct(public Planet $planet)
+	public function __construct(
+		public readonly int $userId,
+		public readonly int $planetId,
+	)
 	{
 	}
-
 
 	public function broadcastWith(): array
 	{
 		return [
-			'id' => $this->planet->id,
+			'id' => $this->planetId,
 		];
 	}
 
-	public function broadcastOn()
+	public function broadcastOn(): PrivateChannel
 	{
-		return new PrivateChannel('user.' . $this->planet->user_id);
+		return new PrivateChannel('user.' . $this->userId);
 	}
 }

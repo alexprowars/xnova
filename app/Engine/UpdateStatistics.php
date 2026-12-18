@@ -5,6 +5,9 @@ namespace App\Engine;
 use App\Engine\Entity\Model\FleetEntityCollection;
 use App\Engine\Enums\ItemType;
 use App\Engine\Objects\ObjectsFactory;
+use App\Events\Engine\Player\InactivePlayerDeletionScheduled;
+use App\Events\Engine\Player\PlayerDeleted;
+use App\Events\Engine\Statistics\StatisticsUpdated;
 use App\Facades\Vars;
 use App\Models;
 use App\Models\Fleet;
@@ -17,8 +20,8 @@ use App\Settings;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Date;
 
 class UpdateStatistics
 {
@@ -220,7 +223,9 @@ class UpdateStatistics
 			->get();
 
 		foreach ($list as $user) {
-			$user->delete();
+			if ($user->delete()) {
+				event(new PlayerDeleted($user->id));
+			}
 		}
 	}
 
@@ -247,6 +252,8 @@ class UpdateStatistics
 			$user->update([
 				'delete_time' => now()->addDays(config('game.deleteTime', 7)),
 			]);
+
+			event(new InactivePlayerDeletionScheduled($user->id, $user->delete_time));
 
 			if (filter_var($user->email, FILTER_VALIDATE_EMAIL)) {
 				$user->notify(new UserDeleteNotification());
@@ -438,6 +445,8 @@ class UpdateStatistics
 		$settings->activeUsers = $active_users;
 		$settings->activeAlliance = $active_alliance;
 		$settings->save();
+
+		event(new StatisticsUpdated($settings->statUpdate, $active_users, $active_alliance));
 	}
 
 	private function calcPositions(): void

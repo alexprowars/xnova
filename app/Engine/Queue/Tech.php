@@ -3,11 +3,13 @@
 namespace App\Engine\Queue;
 
 use App\Engine\Building;
+use App\Engine\Entity;
 use App\Engine\Enums\QueueConstructionType;
 use App\Engine\Enums\QueueType;
 use App\Engine\Objects\BaseObject;
 use App\Engine\QueueManager;
-use App\Engine\Entity;
+use App\Events\Engine\Production\ResearchCancelled;
+use App\Events\Engine\Production\ResearchStarted;
 use App\Models;
 use App\Models\LogsHistory;
 use App\Models\Planet;
@@ -74,6 +76,8 @@ class Tech
 
 				$this->queue->recordAdded($item);
 
+				event(new ResearchStarted($item));
+
 				if (config('game.log.research', false)) {
 					LogsHistory::create([
 						'user_id' 			=> $user->id,
@@ -138,6 +142,8 @@ class Tech
 			$planet->update();
 
 			$techHandle->delete();
+
+			event(new ResearchCancelled($techHandle));
 
 			$this->queue->resumeBuildingQueues();
 

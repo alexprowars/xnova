@@ -6,6 +6,9 @@ use App\Engine\Coordinates;
 use App\Engine\Entity\Model\FleetEntityCollection;
 use App\Engine\Enums\PlanetType;
 use App\Engine\Fleet\MissionType;
+use App\Events\Engine\Fleet\FleetRecalled;
+use App\Events\Engine\Fleet\FleetReturnStarted;
+use App\Events\Engine\Galaxy\DebrisAdded;
 use App\Exceptions\Exception;
 use App\Format;
 use App\Http\Resources\FleetRow;
@@ -50,6 +53,9 @@ class FleetService
 				'updated_at' => $returnTime,
 				'mess' => 1,
 			]);
+
+			event(new FleetRecalled($fleet));
+			event(new FleetReturnStarted($fleet));
 		});
 	}
 
@@ -65,12 +71,16 @@ class FleetService
 			->pluck('id');
 
 		foreach ($planetIds as $planetId) {
-			Planet::query()
+			$updated = Planet::query()
 				->whereKey($planetId)
 				->incrementEach([
 					'debris_metal' => $debris['metal'],
 					'debris_crystal' => $debris['crystal'],
 				]);
+
+			if ($updated && ($debris['metal'] > 0 || $debris['crystal'] > 0)) {
+				event(new DebrisAdded($planetId, $debris['metal'], $debris['crystal']));
+			}
 		}
 	}
 

@@ -6,7 +6,7 @@ use App\Engine\Coordinates;
 use App\Engine\Entity\Model\FleetEntityCollection;
 use App\Engine\Enums\PlanetType;
 use App\Engine\Game;
-use App\Events\FleetSended;
+use App\Events\Engine\Fleet\FleetDispatched;
 use App\Exceptions\Exception;
 use App\Format;
 use App\Models\AllianceDiplomacy;
@@ -449,7 +449,7 @@ class FleetSend
 
 		if ($this->assault && $fleetGroupTime && !empty($arrr)) {
 			foreach ($arrr as $row) {
-				Fleet::findOne($row['id'])
+				Fleet::findOrFail($row['id'])
 					->update([
 						'start_date' => $fleetGroupTime,
 						'end_date' => $fleetGroupTime->addSeconds($row['end']->timestamp - $row['start']->timestamp),
@@ -568,7 +568,7 @@ class FleetSend
 		$this->planet->deuterium 	-= $TransDeuterium + $consumption + $totalFleetCons;
 		$this->planet->update();
 
-		event(new FleetSended($fleet));
+		event(new FleetDispatched($fleet));
 
 		return $fleet;
 	}

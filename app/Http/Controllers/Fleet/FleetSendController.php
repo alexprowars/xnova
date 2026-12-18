@@ -7,6 +7,7 @@ use App\Engine\Enums\ItemType;
 use App\Engine\Enums\PlanetType;
 use App\Engine\Fleet;
 use App\Engine\Fleet\MissionType;
+use App\Events\Engine\Fleet\JumpGateUsed;
 use App\Exceptions\Exception;
 use App\Exceptions\PageException;
 use App\Facades\Vars;
@@ -165,7 +166,7 @@ class FleetSendController extends Controller
 			throw new Exception(__('fleet.gate_wait_dest') . ' - ' . Format::time($nextJumpTime));
 		}
 
-		$success = false;
+		$transferred = [];
 
 		$ships = Arr::wrap(request()->post('ships', []));
 		$ships = array_map('intval', $ships);
@@ -186,11 +187,11 @@ class FleetSendController extends Controller
 				$this->planet->updateAmount($ship, -$count, true);
 				$targetPlanet->updateAmount($ship, $count, true);
 
-				$success = true;
+				$transferred[$ship] = $count;
 			}
 		}
 
-		if (!$success) {
+		if (empty($transferred)) {
 			throw new Exception(__('fleet.gate_wait_data'));
 		}
 
@@ -201,6 +202,8 @@ class FleetSendController extends Controller
 		$targetPlanet->update();
 
 		$this->user->update(['planet_current' => $targetPlanet->id]);
+
+		event(new JumpGateUsed($this->user->id, $this->planet->id, $targetPlanet->id, $transferred));
 
 		return $planetService->getNextJumpTime();
 	}

@@ -9,11 +9,11 @@ use App\Engine\Enums\PlanetType;
 use App\Engine\Formulas;
 use App\Engine\Messages\Types\MissionDestructionFailureMessage;
 use App\Engine\Messages\Types\MissionDestructionMessage;
+use App\Events\Engine\Combat\MoonDestructionAttemptResolved;
 use App\Models;
 use App\Models\Planet;
 use App\Notifications\SystemMessage;
 use App\Services\FleetService;
-use Illuminate\Support\Facades\Cache;
 
 class Destruction extends BaseMission
 {
@@ -27,7 +27,7 @@ class Destruction extends BaseMission
 		$mission = new Attack($this->fleet);
 		$mission->targetEvent();
 
-		$checkFleet = Models\Fleet::findOne($this->fleet);
+		$checkFleet = Models\Fleet::query()->find($this->fleet->id);
 
 		if ($checkFleet && $checkFleet->won == 1) {
 			$this->fleet->entities = $checkFleet->entities;
@@ -102,6 +102,15 @@ class Destruction extends BaseMission
 					}
 				}
 
+				event(new MoonDestructionAttemptResolved(
+					$this->fleet->user_id,
+					$this->fleet->id,
+					$targetMoon->id,
+					$targetMoon->user_id,
+					$moonDestroyed,
+					$ripsKilled,
+				));
+
 				$message = new MissionDestructionMessage([
 					'destroyed' => $moonDestroyed,
 					'killed' => $ripsKilled,
@@ -109,8 +118,6 @@ class Destruction extends BaseMission
 
 				$this->fleet->user->notify(new SystemMessage(MessageType::Battle, $message));
 				$targetMoon->user->notify(new SystemMessage(MessageType::Battle, $message));
-
-				Cache::forget('app::planetlist_' . $targetMoon->user_id);
 			} else {
 				$this->fleet->user->notify(
 					new SystemMessage(MessageType::Battle, new MissionDestructionFailureMessage())

@@ -26,7 +26,7 @@ class UserBarController extends Controller
 
 		$settings = app(Settings::class);
 
-		$planet = Planet::findOne($user->planet_id);
+		$planet = $user->planet_id ? Planet::find($user->planet_id) : null;
 		$stats = $user->statistics;
 
 		$image = imagecreatefrompng(public_path('/assets/images/userbar.png'));

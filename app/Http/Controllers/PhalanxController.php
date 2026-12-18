@@ -87,12 +87,18 @@ class PhalanxController extends Controller
 		$items = [];
 
 		foreach ($fleets as $row) {
-			$end = !($row->start_galaxy == $galaxy && $row->start_system == $system && $row->start_planet == $planet && $row->start_type == PlanetType::PLANET);
+			$startsAtScannedPlanet = $row->start_type === PlanetType::PLANET
+				&& $row->start_galaxy == $galaxy
+				&& $row->start_system == $system
+				&& $row->start_planet == $planet;
 
 			$type1 = $row->start_type == PlanetType::MOON ? 'moon' : 'planet';
 			$type2 = $row->end_type == PlanetType::MOON ? 'moon' : 'planet';
 
-			if ($row->start_date->isFuture() && $end && !($row->start_type == PlanetType::MOON && ($row->end_type == PlanetType::DEBRIS || $row->end_type == PlanetType::MOON))) {
+			$hiddenMoonFlight = $row->start_type === PlanetType::MOON
+				&& ($row->end_type === PlanetType::DEBRIS || $row->end_type === PlanetType::MOON);
+
+			if ($row->start_date->isFuture() && !$startsAtScannedPlanet && !$hiddenMoonFlight) {
 				$items[] = [
 					'time' => $row->start_date->utc()->toAtomString(),
 					'fleet' => Fleet::createFleetPopupedFleetLink($row, $this->user),
@@ -107,7 +113,7 @@ class PhalanxController extends Controller
 				];
 			}
 
-			if ($row->end_date !== null && $row->mission != MissionType::Stay && !$end && $row->start_type != PlanetType::MOON) {
+			if ($startsAtScannedPlanet && $row->end_date !== null && $row->mission !== MissionType::Stay) {
 				$items[] = [
 					'time' => $row->end_date->utc()->toAtomString(),
 					'fleet' => Fleet::createFleetPopupedFleetLink($row, $this->user),

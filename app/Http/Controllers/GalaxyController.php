@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Engine\Enums\PlanetType;
 use App\Engine\Formulas;
+use App\Facades\Galaxy;
 use App\Models;
 use App\Models\AllianceDiplomacy;
 use Illuminate\Http\Request;
@@ -116,17 +117,16 @@ class GalaxyController extends Controller
 			}
 
 			if ($item->destroyed_at && $item->destroyed_at->isPast()) {
-				$item->delete();
+				Galaxy::removePlanet($item);
 
 				if ($item->moon) {
-					$item->moon->delete();
+					Galaxy::removePlanet($item->moon);
+					$item->setRelation('moon', null);
 				}
-			}
-
-			if ($item->moon && $item->moon->destroyed_at && $item->moon->destroyed_at->isPast()) {
-				$item->moon->delete();
+			} elseif ($item->moon?->destroyed_at?->isPast()) {
+				Galaxy::removePlanet($item->moon);
 				$item->update(['moon_id' => null]);
-				$item->unsetRelation('moon');
+				$item->setRelation('moon', null);
 			}
 
 			if ($activeTime?->greaterThan($now->subMinutes(59))) {

@@ -90,7 +90,7 @@ test('research time with intergalactic network', function () {
 	$planet2 = Galaxy::createPlanet(new Coordinates(1, 1, 2), $this->user);
 	$planet2->updateAmount('laboratory', 5);
 
-	$planet3 = Galaxy::createPlanet(new Coordinates(1, 1, 3), $this->user);
+	$planet3 = Galaxy::createPlanet(new Coordinates(1, 2, 1), $this->user);
 	$planet3->updateAmount('laboratory', 5);
 
 	$this->user->setTech('intergalactic', 3);

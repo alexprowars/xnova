@@ -8,6 +8,8 @@ use App\Engine\Enums\QueueConstructionType;
 use App\Engine\Enums\QueueType;
 use App\Engine\Objects\BaseObject;
 use App\Engine\QueueManager;
+use App\Events\Engine\Production\BuildingOrderCancelled;
+use App\Events\Engine\Production\BuildingOrderQueued;
 use App\Models;
 
 class Build
@@ -99,7 +101,13 @@ class Build
 			$this->queue->recordAdded($item);
 			$this->queue->nextBuildingQueue();
 
-			return $this->queue->get()->firstWhere('id', $item->id);
+			$order = $this->queue->get()->firstWhere('id', $item->id);
+
+			if ($order && !$order->date) {
+				event(new BuildingOrderQueued($order));
+			}
+
+			return $order;
 		}
 
 		return null;
@@ -165,6 +173,8 @@ class Build
 				}
 			}
 		}
+
+		event(new BuildingOrderCancelled($queueItem));
 
 		$this->queue->loadQueue(true);
 		$this->queue->nextBuildingQueue();

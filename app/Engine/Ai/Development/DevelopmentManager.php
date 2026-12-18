@@ -2,6 +2,7 @@
 
 namespace App\Engine\Ai\Development;
 
+use App\Engine\Ai\Economy\ResourceValue;
 use App\Engine\Ai\Runtime\RunContext;
 use App\Engine\Building;
 use App\Engine\Entity\Defence;
@@ -369,20 +370,12 @@ class DevelopmentManager
 
 	private function waitHours(Planet $planet, StrategyPlanner $planner, array $item): float
 	{
-		$price = $planner->getEntity($item['id'])->getPrice();
-		$production = $planet->getProduction()->getResourceProduction();
-		$hours = 0.0;
-
-		foreach (['metal', 'crystal', 'deuterium'] as $resource) {
-			$missing = max(
-				0,
-				($price[$resource] ?? 0) * ($item['minimum_count'] ?? 1) + ($item['reserve'][$resource] ?? 0) - $planet->{$resource},
-			);
-
-			if ($missing > 0) {
-				$hours = max($hours, $production->get($resource) > 0 ? $missing / $production->get($resource) : INF);
-			}
-		}
+		$hours = ResourceValue::waitHours(
+			$planet,
+			$planner->getEntity($item['id'])->getPrice(),
+			$item['minimum_count'] ?? 1,
+			$item['reserve'] ?? [],
+		);
 
 		return isset($item['batch_deadline'])
 			? min($hours, max(0, ($item['batch_deadline'] - now()->timestamp) / 3600))

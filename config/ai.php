@@ -5,6 +5,7 @@ return [
 	'fleet_interval_seconds' => env('AI_FLEET_INTERVAL_SECONDS', 300),
 	'development_interval_seconds' => env('AI_DEVELOPMENT_INTERVAL_SECONDS', 300),
 	'min_interval_seconds' => env('AI_MIN_INTERVAL_SECONDS', 300),
+	'idle_interval_minutes' => 30,
 	// Горизонт накопления, роста приоритета ожидающих целей и пересмотра развития.
 	'saving_horizon_hours' => 3,
 	// Максимальный срок окупаемости улучшения шахты для военного бота после старта.

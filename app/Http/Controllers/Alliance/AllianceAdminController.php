@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Alliance;
 
 use App\Engine\Enums\AllianceAccess;
+use App\Events\Engine\Alliance\AllianceLeadershipTransferred;
 use App\Exceptions\Exception;
 use App\Exceptions\PageException;
 use App\Format;
@@ -157,7 +158,7 @@ class AllianceAdminController extends Controller
 			throw new PageException(__('alliance.denied_access'));
 		}
 
-		$alliance->delete();
+		$alliance->disband();
 
 		return to_route('alliance');
 	}
@@ -221,6 +222,8 @@ class AllianceAdminController extends Controller
 		$alliance->save();
 
 		$member->update(['rank' => null]);
+
+		event(new AllianceLeadershipTransferred($this->user->id, $user->id, $alliance->id));
 
 		return to_route('alliance');
 	}

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Engine\Game;
+use App\Events\Engine\Player\DailyBonusClaimed;
 use App\Exceptions\Exception;
 use App\Format;
 use App\Support\ToastType;
@@ -43,6 +44,14 @@ class UserController extends Controller
 			}
 
 			$this->user->update();
+
+			event(new DailyBonusClaimed(
+				$this->user->id,
+				$this->planet->id,
+				$factor,
+				$add,
+				$factor > 1 ? 1 : 0,
+			));
 
 			return $add;
 		});

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Engine\Enums\ItemType;
-use App\Facades\Vars;
+use App\Events\Engine\Player\QuestCompleted;
+use App\Events\Engine\Player\QuestStarted;
 use App\Exceptions\Exception;
+use App\Facades\Vars;
 use App\Format;
 use App\Services\OfficierService;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +75,8 @@ class QuestController extends Controller
 				'finish' 	=> false,
 				'stage' 	=> 0,
 			]);
+
+			event(new QuestStarted($this->user->id, $id));
 		}
 
 		$errors = 0;
@@ -253,6 +257,8 @@ class QuestController extends Controller
 
 			$this->user->save();
 			$this->planet->save();
+
+			event(new QuestCompleted($this->user->id, $id, $this->planet->id));
 		});
 
 		cache()->forget('app::quests::' . $this->user->id);

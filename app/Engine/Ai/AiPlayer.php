@@ -13,6 +13,7 @@ use App\Engine\Ai\Runtime\TurnState;
 use App\Engine\Enums\ItemType;
 use App\Engine\Enums\PlanetType;
 use App\Engine\QueueManager;
+use App\Events\Engine\Bot\BotTurnCompleted;
 use App\Facades\Galaxy;
 use App\Models\Ai;
 use App\Models\Planet;
@@ -26,14 +27,13 @@ class AiPlayer
 	{
 	}
 
-	public function run(bool $force = true): void
+	public function run(bool $force = true, bool $woken = false): void
 	{
 		$user = $this->ai->user;
 		$schedule = new TurnSchedule($this->ai->id);
-		$nextRun = $schedule->nextRun('fleet');
 
 		if (!$user || $user->isVacation() || $user->blocked_at) {
-			$this->ai->update(['next_run_at' => $nextRun]);
+			$this->ai->update(['next_run_at' => $schedule->nextRun('fleet')]);
 
 			return;
 		}
@@ -63,44 +63,43 @@ class AiPlayer
 
 		foreach ($planets as $planet) {
 			$timing = $turn->data['schedule'][$planet->id] ?? [];
-			$fleetDue = $force || ($timing['fleet_at'] ?? 0) <= now()->timestamp;
+			$fleetDue = $force || $woken || ($timing['fleet_at'] ?? 0) <= now()->timestamp;
 			$developmentDue = $force || ($timing['development_at'] ?? 0) <= now()->timestamp;
 
 			if (!$fleetDue && !$developmentDue) {
-				$nextRun = $nextRun->min(now()->setTimestamp(min($timing['fleet_at'], $timing['development_at'])));
 				continue;
 			}
 
 			$planet->setRelation('user', $user);
 			$commander = $fleetDue ? new FleetCommander($planet, $this->ai, $this->context, $planets, $turn) : null;
 			$canFly = $commander?->canFly() ?? false;
+			$checkResources = $woken && !$developmentDue && isset($turn->data['resource_requests'][$planet->id]);
 
-			if ($developmentDue || $canFly) {
+			if ($developmentDue || $canFly || $checkResources) {
 				$planet->refreshProduction();
 			}
 
-			if ($fleetDue) {
+			if ($checkResources) {
+				$developmentDue = $schedule->resourcesReady($planet, $turn);
+			}
+
+			if ($commander) {
 				$turn->pruneTargets();
 
 				if ($canFly) {
 					$commander->run();
 				}
 
-				$turn->data['schedule'][$planet->id]['fleet_at'] = $schedule->nextRun('fleet')->timestamp;
+				$schedule->scheduleFleet($planet, $turn, $canFly, $commander->idleUntil());
 			}
 
 			if ($developmentDue) {
 				$hub ??= $planets->sortByDesc(fn(Planet $planet) => $planet->getLevel(31))->first();
 				$this->develop($planet, $hub, $planets, $schedule, $turn);
 			}
-
-			$timing = $turn->data['schedule'][$planet->id] ?? [];
-			$nextRun = $nextRun->min(now()->setTimestamp(min(
-				$timing['fleet_at'] ?? $nextRun->timestamp,
-				$timing['development_at'] ?? $nextRun->timestamp,
-			)));
 		}
 
+		$nextRun = $schedule->nextTurn($turn);
 		$this->ai->user->refresh();
 		$this->ai->user->update(['onlinetime' => now()]);
 		UserService::checkLevelXp($this->ai->user);
@@ -113,7 +112,10 @@ class AiPlayer
 			}
 		}
 
-		$turn->save($nextRun->max($schedule->earliestRun()));
+		$nextRun = $nextRun->max($schedule->earliestRun());
+		$turn->save($nextRun);
+
+		event(new BotTurnCompleted($user->id, $this->ai->id, $nextRun, $woken));
 	}
 
 	public function defend(): void

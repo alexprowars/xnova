@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Engine\Coordinates;
 use App\Engine\Enums\PlanetType;
+use App\Events\Engine\Galaxy\MoonCreated;
+use App\Events\Engine\Galaxy\PlanetCreated;
+use App\Events\Engine\Galaxy\PlanetRemoved;
 use App\Models\Planet;
 use App\Models\User;
 use App\Settings;
@@ -99,7 +102,13 @@ class GalaxyService
 			$planet->refresh();
 			$planet->setRelation('user', $user);
 
-			cache()->forget('app::planetlist_' . $user->id);
+			event(new PlanetCreated(
+				$user->id,
+				$planet->id,
+				$planet->planet_type,
+				$planet->coordinates->toArray(),
+				$mainPlanet,
+			));
 
 			return $planet;
 		}
@@ -138,13 +147,20 @@ class GalaxyService
 				$planet->moon()->associate($moon);
 				$planet->save();
 
-				cache()->forget('app::planetlist_' . $user->id);
+				event(new MoonCreated($user->id, $moon->id, $planet->id));
 
 				return $moon;
 			}
 		}
 
 		return null;
+	}
+
+	public function removePlanet(Planet $planet): void
+	{
+		if (!$planet->trashed() && $planet->delete()) {
+			event(new PlanetRemoved($planet->id, $planet->planet_type, $planet->user_id));
+		}
 	}
 
 	public function isPositionFree(Coordinates $target): bool

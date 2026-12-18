@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\Engine\Player\PlayerSetupCompleted;
 use App\Facades\Vars;
 use App\Models;
 use App\Services\OfficierService;
@@ -62,6 +63,8 @@ class StartController extends Controller
 		}
 
 		$this->user->update();
+
+		event(new PlayerSetupCompleted($this->user->id, $this->user->race));
 
 		return to_route('quests');
 	}

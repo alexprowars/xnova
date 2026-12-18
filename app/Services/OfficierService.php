@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\Engine\Player\OfficerHired;
 use App\Exceptions\Exception;
 use App\Facades\Vars;
 use App\Models\LogsCredit;
@@ -78,6 +79,8 @@ class OfficierService
 				'amount' => -$credits,
 				'type' => 5,
 			]);
+
+			event(new OfficerHired($user->id, $code, $duration, $credits));
 
 			return true;
 		});

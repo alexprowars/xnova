@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Engine\Enums\MessageType;
 use App\Engine\Locale;
 use App\Engine\Messages\Types\NewLevelMessage;
+use App\Events\Engine\Player\MiningLevelIncreased;
+use App\Events\Engine\Player\PlayerRegistered;
+use App\Events\Engine\Player\RaidLevelIncreased;
 use App\Exceptions\Exception;
 use App\Models\LogsCredit;
 use App\Models\Referal;
@@ -42,9 +45,12 @@ class UserService
 				throw new Exception('create user error');
 			}
 
-			if (Session::has('ref')) {
-				$refer = User::query()->whereKeyNot($user)
-					->findOne((int) Session::get('ref'));
+			$referrerId = (int) Session::get('ref', 0);
+
+			if ($referrerId) {
+				$refer = User::query()
+					->whereKeyNot($user)
+					->find($referrerId);
 
 				if ($refer) {
 					Referal::insert([
@@ -64,6 +70,8 @@ class UserService
 				} catch (Throwable) {
 				}
 			}
+
+			event(new PlayerRegistered($user->id));
 
 			return $user;
 		});
@@ -123,6 +131,8 @@ class UserService
 				$user->xpminier -= $nextXp;
 				$user->update();
 
+				event(new MiningLevelIncreased($user->id, $user->lvl_minier));
+
 				$user->notify(new SystemMessage(MessageType::System, new NewLevelMessage(['type' => 'mine', 'level' => $user->lvl_minier])));
 
 				return config('game.level.credits', 10);
@@ -144,6 +154,8 @@ class UserService
 				$user->credits += config('game.level.credits', 10);
 				$user->xpraid -= $nextXp;
 				$user->update();
+
+				event(new RaidLevelIncreased($user->id, $user->lvl_raid));
 
 				$user->notify(new SystemMessage(MessageType::System, new NewLevelMessage(['type' => 'raid', 'level' => $user->lvl_raid])));
 

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Engine\Enums\PlanetType;
+use App\Events\Engine\Economy\ProductionFactorsChanged;
 use App\Facades\Vars;
 use App\Models\Planet;
 use App\Models\PlanetEntity;
@@ -56,6 +57,29 @@ class PlanetService
 		}
 
 		return $list;
+	}
+
+	public function setProductionFactors(array $factors): void
+	{
+		$changes = [];
+
+		foreach ($factors as $entityId => $value) {
+			$entity = $this->planet->getEntity($entityId);
+
+			if (!$entity || $entity->getFactor() === $value) {
+				continue;
+			}
+
+			$entity->setFactor($value);
+
+			if ($entity->save()) {
+				$changes[$entity->entity_id] = $value;
+			}
+		}
+
+		if (!empty($changes)) {
+			event(new ProductionFactorsChanged($this->planet->user_id, $this->planet->id, $changes));
+		}
 	}
 
 	public function isAvailableJumpGate(): bool

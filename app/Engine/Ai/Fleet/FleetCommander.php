@@ -28,6 +28,7 @@ use Throwable;
 class FleetCommander
 {
 	private array $reports = [];
+	private ?int $nextReconnaissance = null;
 	private StrategyType $strategy;
 	private TurnState $turn;
 
@@ -54,9 +55,28 @@ class FleetCommander
 		return !empty(new FleetComposition($this->planet)->available()) && $this->hasSlot(emergency: true);
 	}
 
+	public function idleUntil(): ?int
+	{
+		if ($this->nextReconnaissance === null || $this->planet->getLevel(208) > 0) {
+			return null;
+		}
+
+		if ($this->planet->getLevel(209) > 0) {
+			$recycleAt = ($this->turn->data['recycled_at'] ?? 0)
+				+ (int) config('ai.recycle_cooldown_minutes', 180) * 60;
+
+			return min($recycleAt, $this->nextReconnaissance);
+		}
+
+		return $this->nextReconnaissance;
+	}
+
 	public function run(): void
 	{
-		if ($this->evacuate() || !$this->hasSlot() || $this->planet->deuterium < 1) {
+		$checkThreats = config('ai.threat_minutes') > config('ai.reserve_slot_minutes')
+			|| $this->context->needsEscapeSlot($this->planet->user_id);
+
+		if (($checkThreats && $this->evacuate()) || !$this->hasSlot() || $this->planet->deuterium < 1) {
 			return;
 		}
 
@@ -89,17 +109,23 @@ class FleetCommander
 	{
 		$canScout = $this->planet->getLevel(210) > 0;
 
-		if (!$canScout && empty(new FleetComposition($this->planet)->available(true))) {
+		$available = new FleetComposition($this->planet)->available(true);
+
+		if (!$canScout && empty($available)) {
+			$this->nextReconnaissance = PHP_INT_MAX;
+
 			return;
 		}
 
 		$this->reports = $this->context->reports($this->planet->user_id);
-		$canRaid = array_any($this->reports, fn(array $report) => $report['raid_possible']);
+		$canRaid = !empty($available) && array_any($this->reports, fn(array $report) => $report['raid_possible']);
 
 		if (!$canRaid) {
 			$this->context->decision($this->planet->user_id, 'no_profitable_raid');
 
 			if (!$canScout) {
+				$this->nextReconnaissance = PHP_INT_MAX;
+
 				return;
 			}
 		}
@@ -112,7 +138,7 @@ class FleetCommander
 		}
 
 		if ($canScout && $this->hasSlot()) {
-			$this->scout($targets);
+			$this->scout($targets, $canRaid ? null : $finder->expiresAt());
 		}
 	}
 
@@ -410,7 +436,7 @@ class FleetCommander
 	}
 
 	/** @param array<Planet> $targets */
-	private function scout(array $targets): void
+	private function scout(array $targets, ?int $nextCheck): void
 	{
 		if ($this->planet->getLevel(210) < 1 || $this->planet->deuterium < 1) {
 			return;
@@ -423,9 +449,26 @@ class FleetCommander
 			$memory = $this->turn->data['targets'][$target->id] ?? [];
 			$report = $this->report($target);
 
-			if (($report && $report['fleet_known'] && $report['defense_known'])
-				|| ($memory['scouted_at'] ?? 0) > $cooldown
-				|| $this->flightExists($target->coordinates, [MissionType::Spy, MissionType::Attack])) {
+			if ($report && $report['fleet_known'] && $report['defense_known']) {
+				if ($nextCheck !== null) {
+					$expires = $report['date'] + (int) config('ai.report_lifetime_minutes', 120) * 60 + 1;
+					$nextCheck = min($nextCheck, $expires);
+				}
+
+				continue;
+			}
+
+			if (($memory['scouted_at'] ?? 0) > $cooldown) {
+				if ($nextCheck !== null) {
+					$nextCheck = min($nextCheck, $memory['scouted_at'] + (int) config('ai.scout_cooldown_minutes', 20) * 60);
+				}
+
+				continue;
+			}
+
+			$nextCheck = null;
+
+			if ($this->flightExists($target->coordinates, [MissionType::Spy, MissionType::Attack])) {
 				continue;
 			}
 
@@ -458,6 +501,8 @@ class FleetCommander
 				return;
 			}
 		}
+
+		$this->nextReconnaissance = $nextCheck;
 	}
 
 	private function raidCandidates(array $targets, TargetFinder $finder): array

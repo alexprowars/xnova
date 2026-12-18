@@ -6,6 +6,9 @@ use App\Engine\Enums\AllianceAccess;
 use App\Engine\Enums\MessageType;
 use App\Engine\Messages\Types\AllianceMemberAcceptMessage;
 use App\Engine\Messages\Types\AllianceMemberRejectMessage;
+use App\Events\Engine\Alliance\AllianceMemberJoined;
+use App\Events\Engine\Alliance\MembershipRequestRejected;
+use App\Events\Engine\Alliance\MembershipRequestWithdrawn;
 use App\Exceptions\PageException;
 use App\Http\Controllers\Controller;
 use App\Models\AllianceMember;
@@ -88,6 +91,8 @@ class AllianceRequestsController extends Controller
 			$user->alliance_id = $alliance->id;
 			$user->alliance_name = $alliance->name;
 			$user->save();
+
+			event(new AllianceMemberJoined($user->id, $alliance->id));
 		});
 
 		$notification = new MessageNotification(
@@ -125,7 +130,9 @@ class AllianceRequestsController extends Controller
 			$requestMessage = strip_tags($request->post('message'));
 		}
 
-		$req->delete();
+		if ($req->delete()) {
+			event(new MembershipRequestRejected($req->user_id, $alliance->id, $req->id));
+		}
 
 		$notification = new MessageNotification(
 			$this->user->id,
@@ -146,8 +153,13 @@ class AllianceRequestsController extends Controller
 			throw new PageException(__('alliance.request_id_required'));
 		}
 
-		AllianceRequest::query()->where('id', $id)
+		$removed = AllianceRequest::query()
+			->whereKey($id)
 			->whereBelongsTo($this->user)
 			->delete();
+
+		if ($removed) {
+			event(new MembershipRequestWithdrawn($this->user->id, $id));
+		}
 	}
 }

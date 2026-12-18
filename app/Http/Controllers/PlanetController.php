@@ -3,11 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Engine\Enums\FleetDirection;
+use App\Events\Engine\Galaxy\PlanetAbandoned;
+use App\Events\Engine\Galaxy\PlanetRenamed;
 use App\Exceptions\Exception;
 use App\Models\Fleet;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 
 class PlanetController extends Controller
 {
@@ -41,9 +42,9 @@ class PlanetController extends Controller
 			throw new Exception(__('main.overview_planet_delete_fleet_in_transit'));
 		}
 
-		$destruyed = now()->addDay();
+		$destroyedAt = now()->addDay();
 
-		$this->planet->destroyed_at = $destruyed;
+		$this->planet->destroyed_at = $destroyedAt;
 		$this->planet->user_id = null;
 		$this->planet->update();
 
@@ -52,7 +53,7 @@ class PlanetController extends Controller
 
 		if ($this->planet->moon) {
 			$this->planet->moon->update([
-				'destroyed_at' => $destruyed,
+				'destroyed_at' => $destroyedAt,
 				'user_id' => null,
 			]);
 
@@ -61,7 +62,12 @@ class PlanetController extends Controller
 
 		$this->planet->queue()->delete();
 
-		Cache::forget('app::planetlist_' . $this->user->id);
+		event(new PlanetAbandoned(
+			$this->user->id,
+			$this->planet->id,
+			$this->planet->moon?->id,
+			$destroyedAt,
+		));
 	}
 
 	public function rename(Request $request)
@@ -80,8 +86,13 @@ class PlanetController extends Controller
 			throw new Exception(__('main.overview_planet_name_invalid_length'));
 		}
 
+		$previousName = $this->planet->name;
 		$this->planet->name = $name;
 		$this->planet->update();
+
+		if ($previousName !== $name) {
+			event(new PlanetRenamed($this->user->id, $this->planet->id, $previousName, $name));
+		}
 
 		return to_route('overview');
 	}

@@ -6,6 +6,7 @@ use App\Engine\Coordinates;
 use App\Engine\Enums\MessageType;
 use App\Engine\Enums\PlanetType;
 use App\Engine\Messages\Types\MissionRecyclingMessage;
+use App\Events\Engine\Fleet\DebrisCollected;
 use App\Models\Fleet;
 use App\Models\Planet;
 use App\Notifications\SystemMessage;
@@ -48,6 +49,14 @@ class Recycling extends BaseMission
 				]);
 
 			$this->fleet->refresh();
+
+			event(new DebrisCollected(
+				$this->fleet->user_id,
+				$this->fleet->id,
+				$targetPlanet->id,
+				$recycled['metal'],
+				$recycled['crystal'],
+			));
 		}
 
 		$this->return();

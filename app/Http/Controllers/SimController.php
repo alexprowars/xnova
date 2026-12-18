@@ -71,7 +71,7 @@ class SimController extends Controller
 
 	public function reportById(string $id)
 	{
-		$log = LogsSimulation::findOne($id);
+		$log = LogsSimulation::find($id);
 
 		if (!$log) {
 			throw new Exception(__('main.sim_log_not_found'));

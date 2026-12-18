@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\Engine\Player\RaceChanged;
 use App\Exceptions\Exception;
 use App\Models\Fleet;
 use App\Models\LogsCredit;
@@ -64,6 +65,7 @@ class RaceController extends Controller
 			$planet->getProduction($raceChangedAt)->update();
 		}
 
+		$previousRace = $this->user->race;
 		$this->user->race = $r;
 
 		if ($this->user->race_change_count > 0) {
@@ -88,6 +90,8 @@ class RaceController extends Controller
 
 			$planet->update();
 		}
+
+		event(new RaceChanged($this->user->id, $previousRace, $this->user->race));
 
 		toast(ToastType::SUCCESS, __('main.race_changed'));
 

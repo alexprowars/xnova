@@ -2,6 +2,7 @@
 
 namespace App\Engine\Ai\Runtime;
 
+use App\Engine\Ai\Economy\ResourceValue;
 use App\Engine\Enums\QueueType;
 use App\Engine\Game;
 use App\Engine\QueueManager;
@@ -30,6 +31,87 @@ class TurnSchedule
 		$minute += ($this->aiId % $minutes - $minute % $minutes + $minutes) % $minutes;
 
 		return now()->setTimestamp($minute * 60);
+	}
+
+	private function idleRun(): CarbonImmutable
+	{
+		$minutes = max(1, (int) config('ai.idle_interval_minutes', 30));
+
+		return now()->addMinutes($minutes)->ceilMinute()->max($this->earliestRun());
+	}
+
+	public function nextTurn(TurnState $turn): CarbonImmutable
+	{
+		$normal = $this->nextRun('fleet')->timestamp;
+		$next = empty($turn->data['schedule']) ? $normal : $this->idleRun()->timestamp;
+		$requests = array_filter(
+			$turn->data['resource_requests'],
+			fn(array $request) => $request['expires_at'] > now()->timestamp,
+		);
+
+		foreach ($turn->data['schedule'] as $planetId => $timing) {
+			$canSupply = $timing['can_supply'] ?? false;
+
+			if ($canSupply && array_any($requests, fn($request, $id) => $id !== $planetId)) {
+				$timing['fleet_at'] = min($timing['fleet_at'], $normal);
+				$turn->data['schedule'][$planetId] = $timing;
+			}
+
+			$next = min($next, $timing['fleet_at'] ?? $normal, $timing['development_at'] ?? $normal);
+		}
+
+		return now()->setTimestamp($next);
+	}
+
+	public function resourcesReady(Planet $planet, TurnState $turn): bool
+	{
+		$request = $turn->data['resource_requests'][$planet->id];
+
+		if ($request['expires_at'] <= now()->timestamp) {
+			return false;
+		}
+
+		$hours = ResourceValue::waitHours($planet, $request['resources']);
+
+		if (!is_finite($hours)) {
+			return false;
+		}
+
+		$turn->data['schedule'][$planet->id]['development_at'] = min(
+			$turn->data['schedule'][$planet->id]['development_at'],
+			now()->timestamp + (int) ceil($hours * 3600),
+		);
+
+		return $hours <= 0;
+	}
+
+	public function scheduleFleet(Planet $planet, TurnState $turn, bool $canFly, ?int $idleUntil): void
+	{
+		$timing = $turn->data['schedule'][$planet->id] ?? [];
+		$timing['can_supply'] = $canFly && $planet->deuterium >= 1
+			&& ($planet->getLevel(202) > 0 || $planet->getLevel(203) > 0);
+
+		$next = $this->idleRun();
+
+		if ($canFly && $planet->deuterium < 1) {
+			$hours = ResourceValue::waitHours($planet, ['deuterium' => 1]);
+
+			if (is_finite($hours)) {
+				$ready = now()->addSeconds((int) ceil($hours * 3600))->ceilMinute();
+				$next = $next->min($ready->max($this->nextRun('fleet')));
+			}
+		} elseif ($canFly) {
+			$normal = $this->nextRun('fleet');
+
+			if ($idleUntil === null || $idleUntil <= $normal->timestamp) {
+				$next = $normal;
+			} elseif ($idleUntil < $next->timestamp) {
+				$next = now()->setTimestamp($idleUntil)->ceilMinute();
+			}
+		}
+
+		$timing['fleet_at'] = $next->timestamp;
+		$turn->data['schedule'][$planet->id] = $timing;
 	}
 
 	public function nextDevelopmentRun(Planet $planet, QueueManager $queue, ?float $resourceHours): CarbonImmutable

@@ -9,6 +9,7 @@ use App\Engine\Enums\PlanetType;
 use App\Engine\Messages\Types\MissionMissileAttackMessage;
 use App\Engine\Objects\DefenceObject;
 use App\Engine\Objects\ObjectsFactory;
+use App\Events\Engine\Combat\MissileStrikeResolved;
 use App\Facades\Vars;
 use App\Models\Planet;
 use App\Notifications\SystemMessage;
@@ -35,7 +36,8 @@ class MissileAttack extends BaseMission
 
 		$fleetEntity = $this->fleet->entities->getByEntityId(503);
 
-		$rockets = $fleetEntity->count ?? 0;
+		$launched = $fleetEntity->count ?? 0;
+		$rockets = $launched;
 		$targetType = $fleetEntity->getParam('target') ?? 0;
 
 		$targetDefensive = [];
@@ -87,6 +89,15 @@ class MissileAttack extends BaseMission
 		}
 
 		$targetPlanet->update();
+
+		event(new MissileStrikeResolved(
+			$this->fleet->user_id,
+			$this->fleet->id,
+			$targetPlanet->id,
+			$launched,
+			min($launched, $defenceMissiles),
+			$message['destroyed'] ?? [],
+		));
 
 		$this->fleet->target->notify(
 			new SystemMessage(MessageType::Battle, new MissionMissileAttackMessage($message))

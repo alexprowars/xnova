@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Alliance;
 
 use App\Engine\Enums\AllianceAccess;
+use App\Events\Engine\Alliance\AllianceFounded;
+use App\Events\Engine\Alliance\MembershipRequested;
 use App\Exceptions\Exception;
 use App\Exceptions\PageException;
 use App\Http\Controllers\Controller;
@@ -217,6 +219,8 @@ class AllianceController extends Controller
 		$this->user->alliance_name = $alliance->name;
 		$this->user->save();
 
+		event(new AllianceFounded($this->user->id, $alliance->id));
+
 		return to_route('alliance');
 	}
 
@@ -300,17 +304,19 @@ class AllianceController extends Controller
 			throw new Exception(__('alliance.request_too_long'));
 		}
 
-		$alliance->requests()->create([
+		$application = $alliance->requests()->create([
 			'user_id' => $this->user->id,
 			'message' => $message,
 		]);
+
+		event(new MembershipRequested($this->user->id, $alliance->id, $application->id));
 
 		return to_route('alliance');
 	}
 
 	public function stat(int $id)
 	{
-		$alliance = Alliance::findOne($id);
+		$alliance = Alliance::query()->find($id);
 
 		if (!$alliance) {
 			throw new Exception(__('alliance.alliance_info_not_found'));

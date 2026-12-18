@@ -27,6 +27,8 @@ class AiUpdate extends Command
 		$force = (bool) $this->option('user');
 		$context = new RunContext();
 		$activity = $threatsOnly ? 'defense' : 'turn';
+		$lastAllowedTurn = now()->subSeconds(max(60, (int) config('ai.min_interval_seconds', 300)));
+
 		$players = Ai::query()
 			->when(!$this->option('dry-run'), fn(Builder $query) => $query->select(['id', 'user_id']))
 			->where('active', true)
@@ -37,8 +39,13 @@ class AiUpdate extends Command
 			)
 			->when(
 				!$threatsOnly && !$force && !$this->option('dry-run'),
-				fn(Builder $query) => $query->where(function (Builder $query) {
-					$query->whereNull('next_run_at')->orWhere('next_run_at', '<=', now());
+				fn(Builder $query) => $query->where(function (Builder $query) use ($lastAllowedTurn) {
+					$query->whereNull('next_run_at')
+						->orWhere('next_run_at', '<=', now())
+						->orWhere(function (Builder $query) use ($lastAllowedTurn) {
+							$query->where('wake_at', '<=', now())
+								->where('updated_at', '<=', $lastAllowedTurn);
+						});
 				}),
 			)
 			->orderBy('id')
@@ -60,6 +67,7 @@ class AiUpdate extends Command
 			}
 
 			$started = hrtime(true);
+			$woken = false;
 
 			try {
 				$player->refresh();
@@ -75,8 +83,15 @@ class AiUpdate extends Command
 				} elseif (!$force && !$player->next_run_at) {
 					$schedule = new TurnSchedule($player->id);
 					$player->update(['next_run_at' => $schedule->nextRun('fleet')->min($schedule->nextRun('development'))]);
-				} elseif ($force || $player->next_run_at->lessThanOrEqualTo(now())) {
-					new AiPlayer($player, $context)->run($force);
+				} elseif ($force || $player->next_run_at->isNowOrPast()
+					|| ($player->wake_at?->isNowOrPast() && $player->updated_at?->lessThanOrEqualTo($lastAllowedTurn))) {
+					$woken = $player->wake_at !== null;
+
+					if ($woken) {
+						$player->update(['wake_at' => null]);
+					}
+
+					new AiPlayer($player, $context)->run($force, $woken);
 				}
 
 				$state = $player->state ?? [];
@@ -105,7 +120,17 @@ class AiUpdate extends Command
 					);
 					$retry = now()->addSeconds($delay);
 					$state['errors'][$activity] = ['count' => $failures, 'retry_at' => $retry->timestamp];
-					$player->update(['state' => $state] + ($threatsOnly ? [] : ['next_run_at' => $retry]));
+					$attributes = ['state' => $state];
+
+					if (!$threatsOnly) {
+						$attributes['next_run_at'] = $retry;
+					}
+
+					if ($woken) {
+						$attributes['wake_at'] = $retry;
+					}
+
+					$player->update($attributes);
 				} catch (Throwable $retryException) {
 					Log::error('ai.retry_failed', ['ai_id' => $player->id, 'exception' => $retryException]);
 				}

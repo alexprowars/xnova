@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Alliance;
 
 use App\Engine\Enums\AllianceAccess;
+use App\Events\Engine\Alliance\DiplomaticAgreementAccepted;
+use App\Events\Engine\Alliance\DiplomaticAgreementProposed;
+use App\Events\Engine\Alliance\DiplomaticAgreementRemoved;
 use App\Exceptions\PageException;
 use App\Http\Controllers\Controller;
 use App\Models\Alliance;
@@ -75,6 +78,10 @@ class AllianceDiplomacyController extends Controller
 		AllianceDiplomacy::query()->where('alliance_id', $item->diplomacy_id)
 			->where('diplomacy_id', $item->alliance_id)
 			->update(['status' => 1]);
+
+		if (!$item->status) {
+			event(new DiplomaticAgreementAccepted($item->alliance_id, $item->diplomacy_id, $item->type));
+		}
 	}
 
 	public function reject(Request $request): void
@@ -99,6 +106,13 @@ class AllianceDiplomacyController extends Controller
 		AllianceDiplomacy::query()->where('alliance_id', $item->diplomacy_id)
 			->where('diplomacy_id', $item->alliance_id)
 			->delete();
+
+		event(new DiplomaticAgreementRemoved(
+			$item->alliance_id,
+			$item->diplomacy_id,
+			$item->type,
+			(bool) $item->status,
+		));
 	}
 
 	public function create(Request $request): void
@@ -145,5 +159,7 @@ class AllianceDiplomacyController extends Controller
 			'status' => 0,
 			'primary' => 0,
 		]);
+
+		event(new DiplomaticAgreementProposed($alliance->id, $ally->id, $stts));
 	}
 }

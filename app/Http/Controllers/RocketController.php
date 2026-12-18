@@ -9,8 +9,9 @@ use App\Engine\Enums\ItemType;
 use App\Engine\Enums\PlanetType;
 use App\Engine\Fleet\MissionType;
 use App\Engine\Formulas;
-use App\Facades\Vars;
+use App\Events\Engine\Fleet\FleetDispatched;
 use App\Exceptions\Exception;
+use App\Facades\Vars;
 use App\Models\Fleet;
 use App\Models\Planet;
 use App\Support\ToastType;
@@ -90,7 +91,7 @@ class RocketController extends Controller
 
 			$time = 30 + (60 * $distance);
 
-			Fleet::create([
+			$fleet = Fleet::create([
 				'user_id' 			=> $this->user->id,
 				'user_name' 		=> $this->planet->name,
 				'mission' 			=> MissionType::MissileAttack,
@@ -112,6 +113,8 @@ class RocketController extends Controller
 
 			$this->planet->updateAmount('interplanetary_misil', -$count, true);
 			$this->planet->update();
+
+			event(new FleetDispatched($fleet));
 		});
 
 		toast(ToastType::SUCCESS, __('fleet.rocket_launched', ['count' => $count]));

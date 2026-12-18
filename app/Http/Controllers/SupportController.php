@@ -65,7 +65,7 @@ class SupportController extends Controller
 
 		$ticket = SupportTicket::query()
 			->when(!$isSupport, fn (Builder $query) => $query->whereBelongsTo($this->user))
-			->findOne($id);
+			->find($id);
 
 		if (!$ticket) {
 			throw new Exception(__('main.support_ticket_not_found'));
@@ -118,7 +118,7 @@ class SupportController extends Controller
 				$query->whereBelongsTo($this->user)
 					->orWhereHas('messages', fn (Builder $query) => $query->whereBelongsTo($this->user));
 			}))
-			->findOne($id);
+			->find($id);
 
 		if (!$ticket) {
 			throw new Exception(__('main.support_ticket_not_found'));

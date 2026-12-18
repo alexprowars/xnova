@@ -18,9 +18,15 @@ use Illuminate\Support\Facades\Cache;
 class TargetFinder
 {
 	private array $targetWeights = [];
+	private int $expiresAt;
 
 	public function __construct(private Planet $planet, private RunContext $context, private array $state)
 	{
+	}
+
+	public function expiresAt(): int
+	{
+		return $this->expiresAt;
 	}
 
 	public function weight(int $planetId): float
@@ -41,7 +47,7 @@ class TargetFinder
 		$radius = (int) config('ai.search_radius', 50);
 		$galaxyRadius = (int) config('ai.search_galaxy_radius', 1);
 		$targetLimit = (int) config('ai.target_limit', 30);
-		$cacheKey = 'ai:targets:v2:' . implode(':', [
+		$cacheKey = 'ai:targets:v3:' . implode(':', [
 			$this->planet->id,
 			$this->planet->user_id,
 			$this->planet->galaxy,
@@ -68,14 +74,17 @@ class TargetFinder
 				'weight' => $this->weight($target->id),
 			], $targets);
 
-			Cache::put($cacheKey, $cached, now()->addMinutes((int) config('ai.target_cache_minutes', 30)));
+			$expires = now()->addMinutes((int) config('ai.target_cache_minutes', 30));
+			$this->expiresAt = $expires->timestamp;
+			Cache::put($cacheKey, ['targets' => $cached, 'expires_at' => $this->expiresAt], $expires);
 
 			return $targets;
 		}
 
 		$targets = [];
+		$this->expiresAt = $cached['expires_at'];
 
-		foreach ($cached as $item) {
+		foreach ($cached['targets'] as $item) {
 			$target = new Planet()->newFromBuilder($item['planet']);
 			$target->setRelation('user', new User()->newFromBuilder($item['user']));
 			$this->targetWeights[$target->id] = $item['weight'];

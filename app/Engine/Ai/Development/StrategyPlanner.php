@@ -17,12 +17,14 @@ use App\Models\Fleet;
 use App\Models\Planet;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class StrategyPlanner
 {
 	private array $recommendations = [];
 	private array $units = [];
 	private ?array $snapshot = null;
+	private bool $onlyAvailableQueues = false;
 
 	/** @param Collection<int, Planet>|null $colonies */
 	public function __construct(
@@ -49,13 +51,63 @@ class StrategyPlanner
 
 	public function prepare(bool $onlyAvailableQueues = false): void
 	{
-		if ($this->snapshot === null) {
-			$this->snapshot = $this->planningState();
-
-			if (!$onlyAvailableQueues || $this->hasAvailableQueue()) {
-				$this->plan();
-			}
+		if ($this->snapshot !== null) {
+			return;
 		}
+
+		$this->onlyAvailableQueues = $onlyAvailableQueues;
+		$this->snapshot = $this->planningState();
+
+		if (!$this->snapshot['available']) {
+			return;
+		}
+
+		$this->loadUnits();
+
+		if (!$onlyAvailableQueues) {
+			$this->plan();
+
+			return;
+		}
+
+		$key = 'ai:plan:v1:' . $this->planet->id;
+		$signature = $this->planSignature();
+		$cached = Cache::get($key);
+
+		if (($cached['signature'] ?? null) === $signature) {
+			$this->recommendations = $cached['goals'];
+
+			return;
+		}
+
+		$this->plan();
+
+		Cache::put($key, [
+			'signature' => $signature,
+			'goals' => $this->recommendations,
+		], max(60, (int) ceil((float) config('ai.saving_horizon_hours', 3) * 3600)));
+	}
+
+	private function planSignature(): string
+	{
+		$state = $this->snapshot;
+		unset($state['queue'], $state['fleets']);
+
+		return hash('sha256', serialize([
+			$state,
+			$this->units,
+			$this->strategy,
+			$this->researchHub,
+			$this->probeTarget,
+			$this->fleetRequests,
+			config('ai.energy'),
+			config('ai.max_probes'),
+			config('ai.max_batch'),
+			config('ai.military_mine_payback_hours'),
+			config('game.maxPlanets'),
+			config('game.resource_multiplier'),
+			config('game.baseStorageSize'),
+		]));
 	}
 
 	public function isCurrent(): bool
@@ -72,9 +124,9 @@ class StrategyPlanner
 		return EntityFactory::get($id, $level, $this->planet);
 	}
 
-	private function hasAvailableQueue(): bool
+	private function hasAvailableQueue(array $items): bool
 	{
-		$queue = collect($this->snapshot['queue']);
+		$queue = collect($items);
 		$localQueue = $queue->where('planet_id', $this->planet->id);
 
 		return (!$localQueue->contains('type', QueueType::BUILDING->value)
@@ -85,6 +137,12 @@ class StrategyPlanner
 
 	private function planningState(): array
 	{
+		$queue = $this->queueState();
+
+		if ($this->onlyAvailableQueues && !$this->hasAvailableQueue($queue)) {
+			return ['available' => false, 'queue' => $queue];
+		}
+
 		$user = $this->planet->user;
 		$officers = [];
 
@@ -102,7 +160,16 @@ class StrategyPlanner
 			'officers' => $officers,
 			'fields' => $this->planet->getMaxFields(),
 			'used_fields' => $this->planet->field_current,
-			'queue' => $this->queueState(),
+			'available' => true,
+			'queue' => $queue,
+			'storage_needed' => $this->storageGoals(),
+			'energy' => $this->planet->energy,
+			'energy_used' => $this->planet->energy_used,
+			'temperature' => $this->planet->temp_max,
+			'factors' => $this->planet->entities->mapWithKeys(fn($entity) => [
+				$entity->entity_id => $entity->getFactor(),
+			])->sortKeys()->all(),
+			'colony_needs_space' => $this->researchHub && $this->colonyNeedsSpace(),
 			'fleets' => $this->fleetState(),
 			'colonization' => $this->colonizationState(),
 		];
@@ -161,21 +228,9 @@ class StrategyPlanner
 			->all();
 	}
 
-	private function plan(): void
+	private function storageGoals(): array
 	{
-		if ($this->planet->planet_type !== PlanetType::PLANET) {
-			return;
-		}
-
-		$this->loadUnits();
-		$metalLevel = $this->planet->getLevel(1);
-		$hasBasicIncome = $metalLevel >= 6 && $this->planet->getLevel(2) >= 4 && $this->planet->getLevel(3) >= 2;
-		$this->planMines($hasBasicIncome);
-
-		foreach ($this->fleetRequests as $id => $count) {
-			$this->addGoal($id, $count, 115, 'Fleet required by reconnaissance');
-		}
-
+		$goals = [];
 		$production = $this->planet->getProduction()->getResourceProduction();
 		$storage = $this->planet->getProduction()->getStorageCapacity();
 
@@ -188,8 +243,46 @@ class StrategyPlanner
 
 			if ($free < max(0, $production->get($resource)) * 2
 				|| $this->planet->{$resource} >= $storage->get($resource) * 0.9) {
-				$this->addGoal($id, $this->planet->getLevel($id) + 1, 700, 'Storage will be full soon');
+				$goals[] = $id;
 			}
+		}
+
+		return $goals;
+	}
+
+	private function colonyNeedsSpace(): bool
+	{
+		$this->colonies ??= $this->planet->user->planets()
+			->whereNull('destroyed_at')
+			->where('planet_type', PlanetType::PLANET)
+			->get();
+		$colonies = $this->colonies->filter(
+			fn(Planet $colony) => $colony->user_id === $this->planet->user_id
+				&& !$colony->trashed()
+				&& !$colony->destroyed_at
+				&& $colony->planet_type === PlanetType::PLANET,
+		);
+		$colonies->loadMissing('entities');
+
+		return $colonies->contains(fn(Planet $colony) => $colony->getMaxFields() - $colony->field_current <= 20);
+	}
+
+	private function plan(): void
+	{
+		if ($this->planet->planet_type !== PlanetType::PLANET) {
+			return;
+		}
+
+		$metalLevel = $this->planet->getLevel(1);
+		$hasBasicIncome = $metalLevel >= 6 && $this->planet->getLevel(2) >= 4 && $this->planet->getLevel(3) >= 2;
+		$this->planMines($hasBasicIncome);
+
+		foreach ($this->fleetRequests as $id => $count) {
+			$this->addGoal($id, $count, 115, 'Fleet required by reconnaissance');
+		}
+
+		foreach ($this->snapshot['storage_needed'] as $id) {
+			$this->addGoal($id, $this->planet->getLevel($id) + 1, 700, 'Storage will be full soon');
 		}
 
 		if ($this->planet->getMaxFields() - $this->planet->field_current <= 20) {
@@ -205,21 +298,10 @@ class StrategyPlanner
 		$hasColonizer = false;
 
 		if ($this->researchHub) {
-			$this->colonies ??= $this->planet->user->planets()
-				->whereNull('destroyed_at')
-				->where('planet_type', PlanetType::PLANET)
-				->get();
-			$colonies = $this->colonies->filter(
-				fn(Planet $colony) => $colony->user_id === $this->planet->user_id
-					&& !$colony->trashed()
-					&& !$colony->destroyed_at
-					&& $colony->planet_type === PlanetType::PLANET,
-			);
-			$colonies->loadMissing('entities');
 			$colonyCount = collect($this->snapshot['colonization'])->where('planet_type', PlanetType::PLANET->value)->count();
 			$hasColonizer = collect($this->snapshot['colonization'])->contains(fn(array $planet) => $planet['colonizers'] > 0);
 
-			if ($colonies->contains(fn(Planet $colony) => $colony->getMaxFields() - $colony->field_current <= 20)) {
+			if ($this->snapshot['colony_needs_space']) {
 				$this->addGoal(108, 10, 1100, 'Prepare the nanite factory for colony expansion');
 				$this->addGoal(113, 12, 1100, 'Unlock the terraformer for colonies');
 			}

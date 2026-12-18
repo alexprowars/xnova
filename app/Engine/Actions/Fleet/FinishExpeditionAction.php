@@ -5,6 +5,7 @@ namespace App\Engine\Actions\Fleet;
 use App\Engine\Battle\Battle;
 use App\Engine\Entity\Model\FleetEntity;
 use App\Engine\Entity\Model\FleetEntityCollection;
+use App\Engine\Enums\ExpeditionOutcome;
 use App\Engine\Enums\ItemType;
 use App\Engine\Enums\MessageType;
 use App\Engine\Fleet\FleetEngine;
@@ -17,13 +18,14 @@ use App\Engine\Messages\Types\MissionExpeditionFoundShipsMessage;
 use App\Engine\Messages\Types\MissionExpeditionGainCreditsMessage;
 use App\Engine\Messages\Types\MissionExpeditionGainResourcesMessage;
 use App\Engine\Messages\Types\MissionExpeditionLossFleetMessage;
+use App\Events\Engine\Combat\BattleResolved;
+use App\Events\Engine\Fleet\ExpeditionResolved;
 use App\Facades\Vars;
 use App\Models\Fleet;
 use App\Models\Report;
 use App\Models\Statistic;
 use App\Models\User;
 use App\Notifications\SystemMessage;
-use Illuminate\Support\Facades\DB;
 
 class FinishExpeditionAction
 {
@@ -33,21 +35,23 @@ class FinishExpeditionAction
 
 	public function handle(): void
 	{
-		switch (random_int(1, 10)) {
-			case 1:
+		$outcome = ExpeditionOutcome::tryFrom(random_int(1, 10)) ?? ExpeditionOutcome::NothingFound;
+
+		switch ($outcome) {
+			case ExpeditionOutcome::ResourcesFound:
 				$this->eventFindGoods();
 				break;
-			case 2:
+			case ExpeditionOutcome::CreditsFound:
 				$this->eventFindCredits();
 				break;
-			case 3:
+			case ExpeditionOutcome::ShipsFound:
 				$this->eventFindShips();
 				break;
-			case 4:
+			case ExpeditionOutcome::Battle:
 				$this->eventAttack();
 				break;
-			case 5:
-				$this->fleet->delete();
+			case ExpeditionOutcome::FleetLost:
+				(new FleetEngine($this->fleet))->killFleet();
 
 				$message = new MissionExpeditionLossFleetMessage(['type' => random_int(1, 4)]);
 
@@ -57,11 +61,11 @@ class FinishExpeditionAction
 
 				break;
 
-			case 6:
+			case ExpeditionOutcome::ReturnTimeChanged:
 				$this->eventExtendTime();
 				break;
 
-			default:
+			case ExpeditionOutcome::NothingFound:
 				$this->return();
 
 				$message = new MissionExpeditionFailedMessage(['type' => random_int(1, 8)]);
@@ -70,6 +74,8 @@ class FinishExpeditionAction
 					new SystemMessage(MessageType::Expedition, $message)
 				);
 		}
+
+		event(new ExpeditionResolved($this->fleet->user_id, $this->fleet->id, $outcome));
 	}
 
 	public function return(): void
@@ -355,18 +361,10 @@ class FinishExpeditionAction
 			foreach ($player->getFleets() as $fleet) {
 				$units = FleetEntityCollection::createFromArray($fleet->getUnitsCount());
 
-				$query = Fleet::query()
-					->whereKey($fleet->getId());
-
 				if ($units->isEmpty()) {
-					$query->delete();
+					(new FleetEngine($this->fleet))->killFleet($fleet->getId());
 				} else {
-					$query->update([
-						'entities'		=> $units,
-						'updated_at' 	=> DB::raw('end_date'),
-						'mess'			=> 1,
-						'won'			=> $result['won'],
-					]);
+					(new FleetEngine($this->fleet))->returnAfterBattle($units, $result['won']);
 				}
 			}
 		}
@@ -376,6 +374,14 @@ class FinishExpeditionAction
 			'no_contact' => false,
 			'data' => $result,
 		]);
+
+		event(new BattleResolved(
+			$report->id,
+			$this->fleet->id,
+			null,
+			array_values($report->users_id),
+			$result['won'],
+		));
 
 		$colorAtt = $colorDef = '';
 

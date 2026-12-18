@@ -14,6 +14,7 @@ use App\Engine\Fleet\FleetEngine;
 use App\Engine\Fleet\MissionType as MissionEnum;
 use App\Engine\Messages\Types\MissionAttackMessage;
 use App\Engine\QueueManager;
+use App\Events\Engine\Combat\BattleResolved;
 use App\Facades\Galaxy;
 use App\Facades\Vars;
 use App\Models;
@@ -79,9 +80,7 @@ class Attack extends BaseMission
 
 		$battle = new Battle();
 
-		$fleetCargo = [
-			$this->fleet->id => $this->fleet->getCargo(),
-		];
+		$attackingFleets = [$this->fleet->id => $this->fleet];
 
 		if ($this->checkFleet($this->fleet)) {
 			$battle->addAttackerFleet($this->fleet);
@@ -98,7 +97,7 @@ class Attack extends BaseMission
 			foreach ($fleets as $fleet) {
 				$battle->addAttackerFleet($fleet);
 
-				$fleetCargo[$fleet->id] = $fleet->getCargo();
+				$attackingFleets[$fleet->id] = $fleet;
 			}
 		}
 
@@ -120,6 +119,7 @@ class Attack extends BaseMission
 		$attackFleets  = $report->getAttackersResultUnits();
 		$defenseFleets = $report->getDefendersResultUnits();
 
+		$lootShares = [];
 		$steal = [
 			'metal' => 0,
 			'crystal' => 0,
@@ -135,18 +135,16 @@ class Attack extends BaseMission
 					$units = FleetEntityCollection::createFromArray($fleet->getUnitsCount())
 						->filter(fn(FleetEntity $entity) => $entity->id !== 210);
 
-					$maxFleetStorage[$fleet->getId()] = max(0, $units->getCapacity() - $fleetCargo[$fleet->getId()]);
+					$attacker = $attackingFleets[$fleet->getId()];
+					$maxFleetStorage[$fleet->getId()] = max(0, $units->getCapacity() - $attacker->getCargo());
 
 					$maxStorage += $maxFleetStorage[$fleet->getId()];
 				}
 			}
 
-			$res_correction = $maxStorage;
-			$res_procent = [];
-
 			if ($maxStorage > 0) {
 				foreach ($maxFleetStorage as $id => $res) {
-					$res_procent[$id] = $res / $res_correction;
+					$lootShares[$id] = $res / $maxStorage;
 				}
 			}
 
@@ -169,21 +167,19 @@ class Attack extends BaseMission
 				if ($units->isEmpty()) {
 					$this->killFleet($fleet->getId());
 				} else {
-					$update = [
-						'entities' 		=> $units,
-						'updated_at' 	=> DB::raw('end_date'),
-						'mess'			=> 1,
-						'assault_id'	=> null,
-						'won'			=> $result['won'],
-					];
+					$attacker = $attackingFleets[$fleet->getId()];
+					$share = $lootShares[$fleet->getId()] ?? 0;
+					$loot = [];
 
-					if ($result['won'] == 1 && isset($res_procent[$fleet->getId()]) && ($steal['metal'] > 0 || $steal['crystal'] > 0 || $steal['deuterium'] > 0)) {
-						$update['resource_metal'] 		= DB::raw('resource_metal + ' . (int) round($res_procent[$fleet->getId()] * $steal['metal']));
-						$update['resource_crystal'] 	= DB::raw('resource_crystal + ' . (int) round($res_procent[$fleet->getId()] * $steal['crystal']));
-						$update['resource_deuterium'] 	= DB::raw('resource_deuterium + ' . (int) round($res_procent[$fleet->getId()] * $steal['deuterium']));
+					if ($share > 0) {
+						$loot = [
+							'metal' => round($share * $steal['metal']),
+							'crystal' => round($share * $steal['crystal']),
+							'deuterium' => round($share * $steal['deuterium']),
+						];
 					}
 
-					Models\Fleet::query()->whereKey($fleet->getId())->update($update);
+					(new FleetEngine($attacker))->returnAfterBattle($units, $result['won'], $loot);
 				}
 			}
 		}
@@ -323,6 +319,14 @@ class Attack extends BaseMission
 			$this->fleet->assault->delete();
 		}
 
+		event(new BattleResolved(
+			$combatReport->id,
+			$this->fleet->id,
+			$target->id,
+			array_values($combatReport->users_id),
+			$result['won'],
+		));
+
 		FleetService::checkHallBattle($combatReport);
 
 		$reportData = [
@@ -342,7 +346,7 @@ class Attack extends BaseMission
 		};
 
 		foreach ($report->getFirstRound()->getBattleAttackers()->getPlayersId() as $userId) {
-			User::findOne($userId)?->notify(
+			User::query()->find($userId)?->notify(
 				new SystemMessage(MessageType::Battle, new MissionAttackMessage($reportData))
 			);
 		}
@@ -360,7 +364,7 @@ class Attack extends BaseMission
 		};
 
 		foreach ($report->getFirstRound()->getBattleDefenders()->getPlayersId() as $userId) {
-			User::findOne($userId)?->notify(
+			User::query()->find($userId)?->notify(
 				new SystemMessage(MessageType::Battle, new MissionAttackMessage($reportData))
 			);
 		}

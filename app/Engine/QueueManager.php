@@ -10,7 +10,12 @@ use App\Engine\Messages\Types\QueueDestroyNotExistMessage;
 use App\Engine\Messages\Types\QueueNoResourcesMessage;
 use App\Engine\Objects\BaseObject;
 use App\Engine\Objects\ObjectsFactory;
-use App\Events\PlanetEntityUpdated;
+use App\Events\Engine\Production\BuildingOrderCompleted;
+use App\Events\Engine\Production\BuildingOrderRejected;
+use App\Events\Engine\Production\BuildingOrderStarted;
+use App\Events\Engine\Production\QueueOrderRescheduled;
+use App\Events\Engine\Production\ResearchCompleted;
+use App\Events\Engine\Production\UnitsProduced;
 use App\Exceptions\Exception;
 use App\Facades\Vars;
 use App\Models;
@@ -44,7 +49,18 @@ class QueueManager
 			}
 
 			$item->planet->setRelation('user', $user);
-			$item->update(['date_end' => $item->date->addSeconds($item->getTime())]);
+			$finishesAt = $item->date->addSeconds($item->getTime());
+			$item->update(['date_end' => $finishesAt]);
+
+			if ($item->wasChanged('date_end')) {
+				event(new QueueOrderRescheduled(
+					$user->id,
+					$item->planet_id,
+					$item->id,
+					$item->type,
+					$finishesAt,
+				));
+			}
 		}
 	}
 
@@ -236,6 +252,8 @@ class QueueManager
 				$buildItem->delete();
 			}
 
+			event(new BuildingOrderRejected($buildItem));
+
 			return true;
 		}
 
@@ -262,11 +280,11 @@ class QueueManager
 				$this->planet->updateAmount($buildItem->object_id, -1, true);
 			}
 
-			event(new PlanetEntityUpdated($this->planet));
-
 			if (!$this->deleteInQueue($buildItem)) {
 				$buildItem->delete();
 			}
+
+			event(new BuildingOrderCompleted($buildItem));
 
 			if (config('game.log.buildings', false)) {
 				LogsHistory::create([
@@ -318,6 +336,8 @@ class QueueManager
 					$buildItem->delete();
 				}
 
+				event(new BuildingOrderRejected($buildItem));
+
 				continue;
 			}
 
@@ -352,6 +372,8 @@ class QueueManager
 					'date_end' => $buildStartedAt->addSeconds($buildTime),
 					'level' => $entity->getLevel() + ($isDestroy ? 0 : 1),
 				]);
+
+				event(new BuildingOrderStarted($buildItem));
 
 				if (config('game.log.buildings', false)) {
 					LogsHistory::create([
@@ -408,6 +430,8 @@ class QueueManager
 				if (!$this->deleteInQueue($buildItem)) {
 					$buildItem->delete();
 				}
+
+				event(new BuildingOrderRejected($buildItem));
 			}
 		}
 
@@ -486,7 +510,7 @@ class QueueManager
 
 			$this->research = false;
 
-			event(new PlanetEntityUpdated($this->planet));
+			event(new ResearchCompleted($queueItem));
 
 			if ($planet->id == $this->planet->id) {
 				$this->loadQueue();
@@ -533,8 +557,6 @@ class QueueManager
 			}
 		}
 
-		$builded = 0;
-
 		foreach ($queue as $item) {
 			$object = ObjectsFactory::get($item->object_id);
 
@@ -554,6 +576,7 @@ class QueueManager
 		}
 
 		$completedAmounts = [];
+		$completedOrderIds = [];
 
 		$now = now();
 
@@ -580,7 +603,6 @@ class QueueManager
 			if ($completedCount > 0) {
 				$item->date = $item->date->addSeconds($buildTime * $completedCount);
 
-				$builded += $completedCount;
 				$completedAmounts[$item->object_id] = ($completedAmounts[$item->object_id] ?? 0) + $completedCount;
 
 				$item->level -= $completedCount;
@@ -589,6 +611,10 @@ class QueueManager
 			if ($item->level <= 0) {
 				if (!$this->deleteInQueue($item)) {
 					$item->delete();
+				}
+
+				if ($completedCount > 0) {
+					$completedOrderIds[] = $item->id;
 				}
 
 				$nextItem = $queue->get($i + 1);
@@ -611,10 +637,15 @@ class QueueManager
 		if (!empty($completedAmounts)) {
 			$this->planet->updateAmounts($completedAmounts, true);
 
-			event(new PlanetEntityUpdated($this->planet));
+			event(new UnitsProduced(
+				$this->planet->user_id,
+				$this->planet->id,
+				$completedAmounts,
+				$completedOrderIds,
+			));
 		}
 
-		return $builded > 0;
+		return !empty($completedAmounts);
 	}
 
 	public function addExp(Entity\Building $entity, bool $destroy = false): void

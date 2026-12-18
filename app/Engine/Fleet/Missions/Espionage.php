@@ -9,6 +9,7 @@ use App\Engine\Enums\MessageType;
 use App\Engine\Messages\Types\MissionEspionageMessage;
 use App\Engine\Messages\Types\MissionEspionageNotifyMessage;
 use App\Engine\QueueManager;
+use App\Events\Engine\Fleet\EspionageReportReceived;
 use App\Facades\Vars;
 use App\Models\Fleet;
 use App\Models\Planet;
@@ -134,6 +135,13 @@ class Espionage extends BaseMission
 			$this->fleet->user->notify(
 				new SystemMessage(MessageType::Spy, new MissionEspionageMessage($resultMessage))
 			);
+
+			event(new EspionageReportReceived(
+				$this->fleet->user_id,
+				$this->fleet->id,
+				$TargetPlanet->id,
+				$resultMessage,
+			));
 
 			$message = new MissionEspionageNotifyMessage([
 				'origin_name' => $this->fleet->user_name,

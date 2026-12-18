@@ -78,7 +78,7 @@ class NotesController extends Controller
 
 	public function edit(int $id)
 	{
-		$note = $this->user->notes()->findOne($id);
+		$note = $this->user->notes()->find($id);
 
 		if (!$note) {
 			throw new PageException(__('main.notes_not_found'));
@@ -98,7 +98,7 @@ class NotesController extends Controller
 
 	public function update(int $id, Request $request)
 	{
-		$note = $this->user->notes()->findOne($id);
+		$note = $this->user->notes()->find($id);
 
 		if (!$note) {
 			throw new PageException(__('main.notes_not_found'));

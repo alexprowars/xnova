@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Engine\Game;
-use App\Facades\Vars;
+use App\Events\Engine\Economy\ResourcesExchanged;
 use App\Exceptions\Exception;
+use App\Facades\Vars;
 use App\Support\ToastType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -66,9 +67,12 @@ class MerchantController extends Controller
 
 			$this->planet->{$type} -= $exchange;
 
+			$received = [];
+
 			foreach (Vars::getResources() as $res) {
 				if ($res != $type) {
 					$this->planet->{$res} += $$res;
+					$received[$res] = $$res;
 				}
 			}
 
@@ -87,6 +91,14 @@ class MerchantController extends Controller
 				$quest->stage = 1;
 				$quest->save();
 			}
+
+			event(new ResourcesExchanged(
+				$this->user->id,
+				$this->planet->id,
+				$type,
+				$exchange,
+				$received,
+			));
 		});
 
 		toast(ToastType::SUCCESS, __('main.merchant_exchange_success', ['amount' => $exchange, 'resource' => __('main.res.' . $type)]));

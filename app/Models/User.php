@@ -105,7 +105,7 @@ class User extends Authenticatable implements HasMedia, HasLocalePreference
 				if ($model->alliance->user_id != $model->id) {
 					$model->alliance->deleteMember($model->id);
 				} else {
-					$model->alliance->delete();
+					$model->alliance->disband();
 				}
 			}
 
@@ -304,7 +304,7 @@ class User extends Authenticatable implements HasMedia, HasLocalePreference
 		if ($this->planet_current && $this->planet_id) {
 			$planet = Planet::query()
 				->whereNull('destroyed_at')
-				->findOne($this->planet_current);
+				->find($this->planet_current);
 
 			if (!$planet) {
 				$this->setAttribute('planet_current', $this->planet_id);
@@ -312,7 +312,7 @@ class User extends Authenticatable implements HasMedia, HasLocalePreference
 
 				$planet = Planet::query()
 					->whereNull('destroyed_at')
-					->findOne($this->planet_current);
+					->find($this->planet_current);
 			}
 
 			if ($planet) {

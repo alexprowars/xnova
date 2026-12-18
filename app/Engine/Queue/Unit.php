@@ -2,12 +2,13 @@
 
 namespace App\Engine\Queue;
 
-use App\Engine\EntityFactory;
 use App\Engine\Entity;
+use App\Engine\EntityFactory;
 use App\Engine\Enums\QueueConstructionType;
 use App\Engine\Enums\QueueType;
 use App\Engine\Objects\BaseObject;
 use App\Engine\QueueManager;
+use App\Events\Engine\Production\ShipyardOrderPlaced;
 use App\Models;
 use App\Models\LogsHistory;
 
@@ -115,6 +116,14 @@ class Unit
 		]);
 
 		$this->queue->recordAdded($item);
+
+		event(new ShipyardOrderPlaced(
+			$item->user_id,
+			$item->planet_id,
+			$item->id,
+			$item->object_id,
+			$item->level,
+		));
 
 		if (config('game.log.factory', false)) {
 			LogsHistory::create([

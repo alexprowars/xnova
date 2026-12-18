@@ -9,7 +9,6 @@ use App\Http\PageResponseFactory;
 use App\Services\GalaxyService;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\JsonResponse;
@@ -39,24 +38,6 @@ class AppServiceProvider extends ServiceProvider
 
 		Str::macro('sanitize', function (string $string): string {
 			return htmlspecialchars($string);
-		});
-
-		Builder::macro('findOne', function ($key) {
-			if (empty($key)) {
-				return null;
-			}
-
-			/** @var Builder<Model> $this */
-			return $this->whereKey($key)->first();
-		});
-
-		Builder::macro('findOneOrFail', function ($key) {
-			if (empty($key)) {
-				return null;
-			}
-
-			/** @var Builder<Model> $this */
-			return $this->whereKey($key)->firstOrFail();
 		});
 
 		Gate::before(function ($user) {

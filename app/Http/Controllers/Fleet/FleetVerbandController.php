@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Fleet;
 use App\Engine\Enums\MessageType;
 use App\Engine\Fleet\MissionType;
 use App\Engine\Messages\Types\AcsRequestMessage;
+use App\Events\Engine\Fleet\AssaultCreated;
+use App\Events\Engine\Fleet\AssaultInvitationSent;
 use App\Exceptions\PageException;
 use App\Http\Controllers\Controller;
 use App\Models\Assault;
@@ -138,6 +140,8 @@ class FleetVerbandController extends Controller
 
 		$fleet->assault_id = $assault->id;
 		$fleet->update();
+
+		event(new AssaultCreated($this->user->id, $assault->id, $fleet->id));
 	}
 
 	public function user(int $fleetId, Request $request): void
@@ -197,6 +201,8 @@ class FleetVerbandController extends Controller
 		]);
 
 		$user->notify(new SystemMessage(MessageType::User, $message));
+
+		event(new AssaultInvitationSent($this->user->id, $assault->id, $user->id));
 	}
 
 	public function name(int $fleetId, Request $request): void
@@ -246,7 +252,7 @@ class FleetVerbandController extends Controller
 		$fleet = Fleet::query()
 			->whereBelongsTo($this->user)
 			->where('mission', MissionType::Attack)
-			->findOne($id);
+			->find($id);
 
 		if (!$fleet) {
 			throw new PageException(__('fleet.fleet_not_found'));

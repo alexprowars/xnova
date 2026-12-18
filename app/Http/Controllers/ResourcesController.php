@@ -6,11 +6,11 @@ use App\Engine\Enums\ItemType;
 use App\Engine\Enums\PlanetType;
 use App\Engine\Enums\Resources;
 use App\Engine\Objects\BaseObject;
-use App\Facades\Vars;
+use App\Events\Engine\Economy\ResourcesPurchased;
 use App\Exceptions\Exception;
+use App\Facades\Vars;
+use App\Factories\PlanetServiceFactory;
 use App\Models\LogsCredit;
-use App\Models\Planet;
-use App\Models\PlanetEntity;
 use App\Support\ToastType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -111,6 +111,8 @@ class ResourcesController extends Controller
 				'type' => 2,
 			]);
 
+			event(new ResourcesPurchased($this->user->id, $this->planet->id, $resources, 10));
+
 			return $resources;
 		});
 
@@ -126,22 +128,23 @@ class ResourcesController extends Controller
 			$planet->getProduction()->update();
 		}
 
-		$this->user->planets->each(function (Planet $planet) use ($production) {
-			$itemsId = collect(Vars::getObjectsByType([ItemType::BUILDING, ItemType::FLEET]))
-				->filter(fn(BaseObject $object) => $object->getProduction() !== null)
-				->pluck(fn(BaseObject $object) => $object->getId());
+		$producerIds = collect(Vars::getObjectsByType([ItemType::BUILDING, ItemType::FLEET]))
+			->filter(fn(BaseObject $object) => $object->getProduction() !== null)
+			->map(fn(BaseObject $object) => $object->getId());
 
-			$planet->entities->whereIn('entity_id', $itemsId)
-				->each(function (PlanetEntity $entity) use ($production) {
-					$entity->setFactor($production);
-					$entity->save();
-				});
-		});
+		$factory = resolve(PlanetServiceFactory::class);
+
+		foreach ($this->user->planets as $planet) {
+			$entityIds = $planet->entities->whereIn('entity_id', $producerIds)->pluck('entity_id');
+
+			$factory->make($planet)->setProductionFactors(array_fill_keys($entityIds->all(), $production));
+		}
 	}
 
 	public function state(Request $request): void
 	{
 		$state = Arr::wrap($request->post('state', []));
+		$factors = [];
 
 		foreach ($state as $entityId => $value) {
 			if (empty($entityId)) {
@@ -152,12 +155,10 @@ class ResourcesController extends Controller
 				continue;
 			}
 
-			$value = max(0, min(10, (int) $value));
-
-			$entity = $this->planet->getEntity($entityId);
-			$entity->setFactor($value);
-			$entity->save();
+			$factors[$entityId] = max(0, min(10, (int) $value));
 		}
+
+		resolve(PlanetServiceFactory::class)->make($this->planet)->setProductionFactors($factors);
 	}
 
 	protected function getBuyResourcesAmount(): array

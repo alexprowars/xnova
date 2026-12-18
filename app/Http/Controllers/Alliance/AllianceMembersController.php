@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Alliance;
 
 use App\Engine\Enums\AllianceAccess;
+use App\Events\Engine\Alliance\AllianceMemberRankAssigned;
 use App\Exceptions\Exception;
 use App\Format;
 use App\Http\Controllers\Controller;
@@ -131,7 +132,7 @@ class AllianceMembersController extends Controller
 			throw new Exception(__('alliance.denied_access'));
 		}
 
-		$user = User::findOne($kick);
+		$user = User::query()->find($kick);
 
 		if (!$user || $user->alliance_id != $alliance->id || $user->id == $alliance->user_id) {
 			throw new Exception(__('alliance.denied_access'));
@@ -169,8 +170,13 @@ class AllianceMembersController extends Controller
 		}
 
 		if (($rank === null || isset($alliance->ranks[$rank])) && $user->alliance_id == $alliance->id) {
-			$alliance->members()->whereBelongsTo($user)
+			$updated = $alliance->members()
+				->whereBelongsTo($user)
 				->update(['rank' => $rank]);
+
+			if ($updated) {
+				event(new AllianceMemberRankAssigned($user->id, $alliance->id, $rank));
+			}
 		}
 	}
 }

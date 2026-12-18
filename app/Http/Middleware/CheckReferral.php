@@ -24,7 +24,7 @@ class CheckReferral
 			return $next($request);
 		}
 
-		$user = User::findOne($id);
+		$user = User::find($id);
 
 		if (!$user) {
 			return $next($request);
