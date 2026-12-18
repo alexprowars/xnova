@@ -49,21 +49,14 @@ class FleetCommander
 		return $this->hasSlot(emergency: true) && $this->evacuate();
 	}
 
+	public function canFly(): bool
+	{
+		return !empty(new FleetComposition($this->planet)->available()) && $this->hasSlot(emergency: true);
+	}
+
 	public function run(): void
 	{
-		$expiresBefore = now()->subDays(2)->timestamp;
-
-		foreach ($this->turn->data['targets'] ?? [] as $id => $target) {
-			if (max($target['scouted_at'] ?? 0, $target['attacked_at'] ?? 0) < $expiresBefore) {
-				unset($this->turn->data['targets'][$id]);
-			}
-		}
-
-		if (empty(new FleetComposition($this->planet)->available())) {
-			return;
-		}
-
-		if ($this->defend() || !$this->hasSlot()) {
+		if ($this->evacuate() || !$this->hasSlot() || $this->planet->deuterium < 1) {
 			return;
 		}
 
@@ -81,14 +74,7 @@ class FleetCommander
 			}
 		}
 
-		$this->reports = $this->context->reports($this->planet->user_id);
-		$finder = new TargetFinder($this->planet, $this->context, $this->turn->data);
-		$targets = $finder->find();
-		$this->attack($targets, $finder);
-
-		if ($this->hasSlot()) {
-			$this->scout($targets);
-		}
+		$this->raidAndScout();
 
 		if ($this->hasSlot()) {
 			$this->recycle();
@@ -96,6 +82,37 @@ class FleetCommander
 
 		if ($this->strategy !== StrategyType::ECONOMY && $this->hasSlot()) {
 			$this->supplyColony();
+		}
+	}
+
+	private function raidAndScout(): void
+	{
+		$canScout = $this->planet->getLevel(210) > 0;
+
+		if (!$canScout && empty(new FleetComposition($this->planet)->available(true))) {
+			return;
+		}
+
+		$this->reports = $this->context->reports($this->planet->user_id);
+		$canRaid = array_any($this->reports, fn(array $report) => $report['raid_possible']);
+
+		if (!$canRaid) {
+			$this->context->decision($this->planet->user_id, 'no_profitable_raid');
+
+			if (!$canScout) {
+				return;
+			}
+		}
+
+		$finder = new TargetFinder($this->planet, $this->context, $this->turn->data);
+		$targets = $finder->find();
+
+		if ($canRaid) {
+			$this->attack($targets, $finder);
+		}
+
+		if ($canScout && $this->hasSlot()) {
+			$this->scout($targets);
 		}
 	}
 
@@ -395,28 +412,36 @@ class FleetCommander
 	/** @param array<Planet> $targets */
 	private function scout(array $targets): void
 	{
-		if ($this->planet->getLevel(210) < 1) {
+		if ($this->planet->getLevel(210) < 1 || $this->planet->deuterium < 1) {
 			return;
 		}
+
+		$cooldown = now()->subMinutes((int) config('ai.scout_cooldown_minutes', 20))->timestamp;
+		$maxProbes = (int) config('ai.max_probes', 32);
 
 		foreach ($targets as $target) {
 			$memory = $this->turn->data['targets'][$target->id] ?? [];
 			$report = $this->report($target);
 
 			if (($report && $report['fleet_known'] && $report['defense_known'])
-				|| ($memory['scouted_at'] ?? 0) > now()->subMinutes((int) config('ai.scout_cooldown_minutes', 20))->timestamp
+				|| ($memory['scouted_at'] ?? 0) > $cooldown
 				|| $this->flightExists($target->coordinates, [MissionType::Spy, MissionType::Attack])) {
 				continue;
 			}
 
 			$count = $report ? max(7, ($memory['probes'] ?? 7) * 2) : max(7, $memory['probes'] ?? 7);
-			$required = min($count, (int) config('ai.max_probes', 32));
+			$required = min($count, $maxProbes);
 			$count = min($required, $this->planet->getLevel(210));
+			$ships = [210 => $count];
+
+			if (!$this->flight($ships, $target->coordinates)->isAffordable($this->planet, MissionType::Spy)) {
+				continue;
+			}
 
 			if ($this->send(
 				$target->coordinates,
 				MissionType::Spy,
-				[210 => $count],
+				$ships,
 				[],
 				fn() => $this->targetIsCurrent($target),
 				function () use ($target, $count, $required) {
@@ -437,20 +462,14 @@ class FleetCommander
 
 	private function raidCandidates(array $targets, TargetFinder $finder): array
 	{
-		if (empty($this->reports)) {
-			return [];
-		}
-
 		$candidates = [];
+		$cooldown = now()->subMinutes((int) config('ai.attack_cooldown_minutes', 180))->timestamp;
 
 		foreach ($targets as $target) {
 			$report = $this->report($target);
 
-			if (!$report
-				|| !$report['fleet_known']
-				|| !$report['defense_known']
-				|| ($this->turn->data['targets'][$target->id]['attacked_at'] ?? 0)
-					> now()->subMinutes((int) config('ai.attack_cooldown_minutes', 180))->timestamp
+			if (!$report || !$report['raid_possible']
+				|| ($this->turn->data['targets'][$target->id]['attacked_at'] ?? 0) > $cooldown
 				|| $this->flightExists($target->coordinates, [MissionType::Attack, MissionType::Assault])) {
 				continue;
 			}
@@ -652,7 +671,14 @@ class FleetCommander
 
 	private function supplyColony(): void
 	{
-		$supply = new ColonySupply($this->planet, $this->context, $this->turn->data['resource_requests'] ?? []);
+		$requests = $this->turn->data['resource_requests'] ?? [];
+
+		if (empty($requests)
+			|| ($this->planet->getLevel(202) < 1 && $this->planet->getLevel(203) < 1)) {
+			return;
+		}
+
+		$supply = new ColonySupply($this->planet, $this->context, $requests);
 		$plan = $supply->choose($this->colonies());
 
 		if (!$plan) {

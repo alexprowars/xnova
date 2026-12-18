@@ -24,7 +24,7 @@ class ResourceValue
 		return $value;
 	}
 
-	public static function loot(array $resources, int $capacity): float
+	public static function loot(array $resources, int $capacity = PHP_INT_MAX): float
 	{
 		$planet = new Planet(array_intersect_key($resources, self::WEIGHTS));
 

@@ -9,11 +9,29 @@ class TurnState
 {
 	public array $data;
 	private array $saved;
+	private bool $targetsPruned = false;
 
 	public function __construct(private Ai $ai)
 	{
 		$this->data = $ai->state ?? [];
 		$this->saved = $this->data;
+	}
+
+	public function pruneTargets(): void
+	{
+		if ($this->targetsPruned) {
+			return;
+		}
+
+		$expiresBefore = now()->subDays(2)->timestamp;
+
+		foreach ($this->data['targets'] ?? [] as $id => $target) {
+			if (max($target['scouted_at'] ?? 0, $target['attacked_at'] ?? 0) < $expiresBefore) {
+				unset($this->data['targets'][$id]);
+			}
+		}
+
+		$this->targetsPruned = true;
 	}
 
 	public function save(?CarbonImmutable $nextRun = null): void

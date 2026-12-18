@@ -54,25 +54,26 @@ class TargetFinder
 		]);
 
 		// Сохраняем итог отбора вместе с данными целей и весами, без повторных запросов при чтении.
-		$cached = Cache::remember(
-			$cacheKey,
-			now()->addMinutes((int) config('ai.target_cache_minutes', 30)),
-			function () use ($radius, $galaxyRadius, $targetLimit): array {
-				return array_map(
-					fn(Planet $target) => [
-						'planet' => Arr::only(
-							$target->getAttributes(),
-							['id', 'user_id', 'galaxy', 'system', 'planet', 'planet_type'],
-						),
-						'user' => ['id' => $target->user_id, 'username' => $target->user->username],
-						'weight' => $this->targetWeights[$target->id],
-					],
-					$this->selectTargets($radius, $galaxyRadius, $targetLimit),
-				);
-			},
-		);
-		$targets = [];
 		$this->targetWeights = [];
+		$cached = Cache::get($cacheKey);
+
+		if ($cached === null) {
+			$targets = $this->selectTargets($radius, $galaxyRadius, $targetLimit);
+			$cached = array_map(fn(Planet $target) => [
+				'planet' => Arr::only(
+					$target->getAttributes(),
+					['id', 'user_id', 'galaxy', 'system', 'planet', 'planet_type'],
+				),
+				'user' => ['id' => $target->user_id, 'username' => $target->user->username],
+				'weight' => $this->weight($target->id),
+			], $targets);
+
+			Cache::put($cacheKey, $cached, now()->addMinutes((int) config('ai.target_cache_minutes', 30)));
+
+			return $targets;
+		}
+
+		$targets = [];
 
 		foreach ($cached as $item) {
 			$target = new Planet()->newFromBuilder($item['planet']);
@@ -165,6 +166,9 @@ class TargetFinder
 		$scores = [];
 		$distanceCalculator = new FleetCollection();
 		$origin = $this->planet->coordinates;
+		$activeSince = now()->subDays(7);
+		$attackCooldown = now()->subMinutes((int) config('ai.attack_cooldown_minutes', 180))->timestamp;
+		$botBonus = (float) config('ai.bot_target_bonus', 3);
 
 		foreach ($targets as $target) {
 			$user = $target->user;
@@ -178,7 +182,7 @@ class TargetFinder
 				continue;
 			}
 
-			if ($protectionEnabled && $user->onlinetime?->greaterThan(now()->subDays(7))) {
+			if ($protectionEnabled && $user->onlinetime?->greaterThan($activeSince)) {
 				$theirPoints = $points[$user->id] ?? 0;
 
 				if ($theirPoints < $protectionPoints
@@ -189,12 +193,12 @@ class TargetFinder
 
 			$memory = $this->state['targets'][$target->id] ?? [];
 
-			if (($memory['attacked_at'] ?? 0) > now()->subMinutes((int) config('ai.attack_cooldown_minutes', 180))->timestamp) {
+			if (($memory['attacked_at'] ?? 0) > $attackCooldown) {
 				continue;
 			}
 
 			$id = $target->id;
-			$weight = isset($bots[$user->id]) ? (float) config('ai.bot_target_bonus', 3) : 1.0;
+			$weight = isset($bots[$user->id]) ? $botBonus : 1.0;
 			$distance = $distanceCalculator->getDistance($origin, $target->coordinates);
 			$this->targetWeights[$id] = $weight;
 			$scores[$id] = $weight / (1 + $distance / 950);

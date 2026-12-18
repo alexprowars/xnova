@@ -53,7 +53,7 @@ class AiPlayer
 			->orderBy('id')
 			->get();
 
-		$hub = $planets->sortByDesc(fn(Planet $planet) => $planet->getLevel(31))->first();
+		$hub = null;
 		$turn = new TurnState($this->ai);
 		$planetIds = array_fill_keys($planets->modelKeys(), true);
 
@@ -71,16 +71,26 @@ class AiPlayer
 				continue;
 			}
 
-			$planet->setRelation('user', $this->ai->user);
-			$planet->refreshProduction();
+			$planet->setRelation('user', $user);
+			$commander = $fleetDue ? new FleetCommander($planet, $this->ai, $this->context, $planets, $turn) : null;
+			$canFly = $commander?->canFly() ?? false;
+
+			if ($developmentDue || $canFly) {
+				$planet->refreshProduction();
+			}
 
 			if ($fleetDue) {
-				$commander = new FleetCommander($planet, $this->ai, $this->context, $planets, $turn);
-				$commander->run();
+				$turn->pruneTargets();
+
+				if ($canFly) {
+					$commander->run();
+				}
+
 				$turn->data['schedule'][$planet->id]['fleet_at'] = $schedule->nextRun('fleet')->timestamp;
 			}
 
 			if ($developmentDue) {
+				$hub ??= $planets->sortByDesc(fn(Planet $planet) => $planet->getLevel(31))->first();
 				$this->develop($planet, $hub, $planets, $schedule, $turn);
 			}
 

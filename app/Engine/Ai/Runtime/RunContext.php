@@ -3,6 +3,7 @@
 namespace App\Engine\Ai\Runtime;
 
 use App\Engine\Ai\Combat\ThreatAssessment;
+use App\Engine\Ai\Economy\ResourceValue;
 use App\Engine\Ai\World\ColonizationMap;
 use App\Engine\Enums\MessageType;
 use App\Models\Ai;
@@ -148,6 +149,7 @@ class RunContext
 	private function loadReports(int $userId): array
 	{
 		$reports = [];
+		$minimumProfit = (float) config('ai.min_raid_profit', 1000);
 		$messages = Message::query()
 			->where('user_id', $userId)
 			->where('type', MessageType::Spy)
@@ -205,6 +207,9 @@ class RunContext
 				}
 			}
 
+			$report['raid_possible'] = $report['fleet_known']
+				&& $report['defense_known']
+				&& ResourceValue::loot($report['resources']) >= $minimumProfit;
 			$reports[$key] = $report;
 		}
 

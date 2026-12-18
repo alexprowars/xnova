@@ -117,36 +117,59 @@ test('research respects the technology maximum level', function () {
 		->and($this->user->fresh()->getTechLevel(199))->toBe(1);
 });
 
-test('laboratory construction waits for research and resumes after cancellation', function () {
+test('active research blocks new laboratory orders on another planet', function (bool $destroy) {
 	$otherPlanet = $this->createQueuePlanet(2);
+	$otherPlanet->updateAmount('laboratory', 1);
 	$this->queue->add(ObjectsFactory::get(106));
-	(new QueueManager($otherPlanet))->add(ObjectsFactory::get(31));
-	$building = Queue::where('type', QueueType::BUILDING)->sole();
 
-	expect($building->date)->toBeNull()
-		->and($otherPlanet->fresh()->crystal)->toEqual(1000000);
+	$item = (new QueueManager($otherPlanet))->add(ObjectsFactory::get(31), destroy: $destroy);
 
-	$this->queue->delete(ObjectsFactory::get(106));
-
-	expect($building->fresh()->date->equalTo(now()))->toBeTrue()
+	expect($item)->toBeNull()
+		->and(Queue::sole()->type)->toBe(QueueType::RESEARCH)
 		->and($otherPlanet->fresh()->only(['metal', 'crystal', 'deuterium']))
-		->toEqual(['metal' => 999800, 'crystal' => 999600, 'deuterium' => 999800]);
-});
+		->toEqual(['metal' => 1000000, 'crystal' => 1000000, 'deuterium' => 1000000]);
+})->with([
+	'construction' => [false],
+	'demolition' => [true],
+]);
 
-test('laboratory construction resumes at the research completion time', function () {
-	$otherPlanet = $this->createQueuePlanet(2);
-	$this->queue->add(ObjectsFactory::get(106));
-	$research = Queue::sole();
-	$startedAt = now()->subSeconds(1200);
-	$research->update(['date' => $startedAt]);
-	(new QueueManager($otherPlanet))->add(ObjectsFactory::get(31));
+describe('laboratory construction already in the queue', function () {
+	beforeEach(function () {
+		$this->otherPlanet = $this->createQueuePlanet(2);
+		$this->research = $this->queue->add(ObjectsFactory::get(106));
+		$this->building = Queue::create([
+			'type' => QueueType::BUILDING,
+			'user_id' => $this->user->id,
+			'planet_id' => $this->otherPlanet->id,
+			'object_id' => 31,
+			'level' => 1,
+		]);
 
-	$this->queue->update();
+		(new QueueManager($this->otherPlanet))->nextBuildingQueue();
 
-	$building = Queue::sole();
-	expect($this->user->fresh()->getTechLevel(106))->toBe(1)
-		->and($building->type)->toBe(QueueType::BUILDING)
-		->and($building->date->equalTo($startedAt->addSeconds(1080)))->toBeTrue();
+		expect($this->building->fresh()->date)->toBeNull()
+			->and($this->otherPlanet->fresh()->crystal)->toEqual(1000000);
+	});
+
+	test('resumes after research cancellation', function () {
+		$this->queue->delete(ObjectsFactory::get(106));
+
+		expect($this->building->fresh()->date->equalTo(now()))->toBeTrue()
+			->and($this->otherPlanet->fresh()->only(['metal', 'crystal', 'deuterium']))
+			->toEqual(['metal' => 999800, 'crystal' => 999600, 'deuterium' => 999800]);
+	});
+
+	test('resumes at the research completion time', function () {
+		$startedAt = now()->subSeconds(1200);
+		$this->research->update(['date' => $startedAt]);
+
+		$this->queue->update();
+
+		$building = Queue::sole();
+		expect($this->user->fresh()->getTechLevel(106))->toBe(1)
+			->and($building->id)->toBe($this->building->id)
+			->and($building->date->equalTo($startedAt->addSeconds(1080)))->toBeTrue();
+	});
 });
 
 test('laboratory construction may run alongside research when configured', function () {
