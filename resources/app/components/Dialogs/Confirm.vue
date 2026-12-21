@@ -1,8 +1,9 @@
 <template>
-	<div>
+	<Modal v-slot="{ close }" role="alertdialog" close-explicitly max-width="sm">
 		<div class="dialog-message">
-			<div v-if="title" class="dialog-title" v-html="title"></div>
-			<div v-if="content" class="dialog-text" :class="{ 'dialog-text--heading': !title }" v-html="content"></div>
+			<ModalTitle v-if="title" class="dialog-title" v-html="title"/>
+			<div v-if="title" class="dialog-text" v-html="content"></div>
+			<ModalTitle v-else class="dialog-text dialog-text--heading" v-html="content"/>
 		</div>
 		<div class="dialog-buttons">
 			<button
@@ -10,43 +11,20 @@
 				:key="index"
 				type="button"
 				class="button"
-				:class="[button.class, { 'is-secondary': typeof button.handler !== 'function' }]"
-				@click.stop="handle(button.handler)"
+				:class="[button.class, { 'is-secondary': !button.handler }]"
+				@click.stop="close(); button.handler?.()"
 				v-html="button.title"
 			></button>
 		</div>
-	</div>
+	</Modal>
 </template>
 
 <script setup>
-	const props = defineProps({
-		title: {
-			type: String,
-			default: '',
-		},
-		content: {
-			type: String,
-			default: '',
-		},
-		buttons: {
-			title: Object,
-			default: () => {
-				return {
-					ok: {
-						title: 'ok'
-					}
-				}
-			}
-		}
-	})
+	import { Modal, ModalTitle } from '@inertiaui/modal-vue';
 
-	const emit = defineEmits(['close'])
-
-	function handle (action) {
-		if (typeof action === 'function') {
-			action()
-		}
-
-		emit('close')
-	}
+	defineProps({
+		title: String,
+		content: String,
+		buttons: Array,
+	});
 </script>

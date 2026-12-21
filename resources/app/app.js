@@ -15,7 +15,7 @@ import App from './App.vue';
 import DefaultLayout from './layouts/DefaultLayout.vue';
 import AdminLayout from './layouts/AdminLayout.vue';
 import Vue3TouchEvents from 'vue3-touch-events'
-import { createModal } from '@kolirt/vue-modal';
+import { putConfig, withModal } from '@inertiaui/modal-vue';
 import { createState, StateSymbol } from '~/composables/useState.js';
 
 dayjs.extend(utc);
@@ -93,11 +93,18 @@ createInertiaApp({
 			touchHoldTolerance: 100,
 		});
 
-		app.use(createModal({
-			groups: {
-				default: {},
-			},
-		}));
+		if (!options.page.component.startsWith('Admin/')) {
+			putConfig({
+				// reCAPTCHA and toast notifications render outside the dialog.
+				useNativeDialog: false,
+				portal: '#game-modals',
+				modal: {
+					position: 'top',
+				},
+			});
+
+			withModal(app, options);
+		}
 
 		app.use(toastPlugin);
 

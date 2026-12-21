@@ -1,138 +1,60 @@
-.dialog-target {
+:root {
+	--color-iui-modal-backdrop: var(--ui-overlay-color);
+	--color-iui-modal-surface: var(--main-color);
+	--color-iui-modal-foreground: var(--text-color);
+	--color-iui-modal-border: var(--border-color);
+	--color-iui-modal-close: var(--ui-white-color);
+	--color-iui-modal-close-hover: var(--ui-white-color);
+	--radius-iui-modal: 8px;
+	--spacing-iui-modal-padding: 6px;
+	--container-iui-modal-lg: 600px;
+	--container-iui-modal-sm: 420px;
+}
+
+#game-modals {
+	position: relative;
 	z-index: 1000;
 }
 
-.dialog-root {
-	overflow-y: auto;
-}
-
-.dialog-overlay {
-	background-color: var(--ui-overlay-color);
-
-	&[data-state='open'] {
-		animation: dialog-overlay-in .3s ease forwards;
-	}
-
-	&[data-state='closed'] {
-		animation: dialog-overlay-out .3s ease forwards;
-	}
-}
-
-@keyframes dialog-overlay-in {
-	from {
-		opacity: 0;
-	}
-	to {
-		opacity: 1;
-	}
-}
-
-@keyframes dialog-overlay-out {
-	from {
-		opacity: 1;
-	}
-	to {
-		opacity: 0;
-	}
-}
-
-@keyframes dialog-content-in {
-	from {
-		opacity: 0;
-		transform: translateY(-20px);
-	}
-	to {
-		opacity: 1;
-		transform: translateY(0);
-	}
-}
-
-@keyframes dialog-content-out {
-	from {
-		opacity: 1;
-		transform: translateY(0);
-	}
-	to {
-		opacity: 0;
-		transform: translateY(-20px);
-	}
-}
-
-.dialog-content {
+.im-modal-content {
 	display: flow-root;
-	outline: none;
-	vertical-align: middle;
+	margin: 24px auto;
 	text-align: left;
-	background-color: var(--main-color);
-	position: relative;
-	padding: 6px;
-	border: 1px solid var(--border-color);
-	border-radius: 8px;
-	max-width: 600px;
-	margin: 40px auto;
-	@apply xl:min-w-100;
+}
 
-	&[data-state='open'] {
-		animation: dialog-content-in .4s ease forwards;
-	}
+.im-close-button {
+	display: grid;
+	place-items: center;
+	top: 2px;
+	right: 6px;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	min-width: auto;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	opacity: .6;
 
-	&[data-state='closed'] {
-		animation: dialog-content-out .4s ease forwards;
-	}
-
-	&[data-state='closed'].dialog-content--waiting {
-		animation: none;
-		opacity: 0;
-		transform: translateY(-20px);
-	}
-
-	.dialog-close {
-		color: var(--ui-white-color);
-		opacity: .6;
-		border: 0;
-		border-radius: 0;
-		position: absolute;
-		top: 2px;
-		right: 6px;
-		padding: 0;
-		margin: 0;
-		width: 30px;
-		height: 30px;
-		min-width: auto;
-		text-align: center;
-		font-size: 26px;
-		z-index: 2;
-		content: "×";
-		background: transparent;
-	}
-
-	.dialog-close:hover {
+	&:hover {
 		opacity: 1;
 	}
 
+	svg {
+		width: 20px;
+		height: 20px;
+	}
 }
 
-.dialog-content--confirm {
-	width: min(420px, calc(100% - 32px));
-	min-width: 0;
-	margin: clamp(24px, 14vh, 140px) auto;
+[role="alertdialog"] .im-modal-content {
+	max-width: 420px;
+	margin: clamp(8px, 12vh, 124px) auto;
 	padding: 0;
-	border-radius: 8px;
 	background: var(--head-bg-color);
-	box-shadow: 0 16px 48px color-mix(in srgb, var(--ui-black-color) 45%, transparent);
 
-	.dialog-close {
+	.im-close-button {
 		top: 12px;
 		right: 12px;
-		width: 32px;
-		height: 32px;
-		border-radius: 4px;
-		line-height: 1;
-		cursor: pointer;
-
-		&:hover {
-			background: color-mix(in srgb, var(--ui-white-color) 8%, transparent);
-		}
 	}
 
 	.dialog-message {

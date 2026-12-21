@@ -120,7 +120,6 @@
 		"fields": "Planet development"
 	},
 	"dialogs": {
-		"loading": "Loading…",
 		"load_error": "Could not load the requested details.",
 		"title": "Dialog",
 		"close": "Close"
@@ -1370,7 +1369,6 @@
 				"page_title": "Send message"
 			},
 			"form": {
-				"send_error": "Could not send the message.",
 				"title": "Send message",
 				"recipient": "Recipient",
 				"submit": "Send",

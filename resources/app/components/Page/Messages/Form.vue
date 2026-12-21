@@ -37,9 +37,7 @@
 	import { useVuelidate } from '@vuelidate/core';
 	import { required } from '@vuelidate/validators';
 	import TextEditor from '~/components/TextEditor.vue';
-	import { useHttp, usePage } from '@inertiajs/vue3';
-	import { useI18n } from 'vue-i18n';
-	import { useSuccessNotification } from '~/composables/useToast.js';
+	import { useForm } from '@inertiajs/vue3';
 
 	const props = defineProps({
 		id: {
@@ -56,11 +54,7 @@
 		}
 	});
 
-	const emit = defineEmits(['sent']);
-	const page = usePage();
-	const { t } = useI18n();
-
-	const form = useHttp({
+	const form = useForm({
 		message: props.message,
 	});
 
@@ -85,30 +79,12 @@
 			return;
 		}
 
-		let errorMessage;
-
-		try {
-			const result = await form.post('/messages/write/' + props.id, {
-				headers: {
-					Locale: page.props.locale
-				},
-				onHttpException: ({ data }) => {
-					errorMessage = JSON.parse(data)?.message;
-				},
-			});
-
-			if (form.hasErrors) {
-				return;
-			}
-
-			form.resetAndClearErrors();
-			v$.value.$reset();
-
-			useSuccessNotification(result.message);
-
-			emit('sent');
-		} catch {
-			form.setError('message', errorMessage || t('pages.messages.form.send_error'));
-		}
+		form.post('/messages/write/' + props.id, {
+			preserveScroll: true,
+			onSuccess() {
+				form.resetAndClearErrors();
+				v$.value.$reset();
+			},
+		});
 	}
 </script>

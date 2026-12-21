@@ -1,9 +1,10 @@
 <template>
-	<Head :title="$t('pages.auth.recovery')"/>
-	<RemindForm/>
+	<PageModal :title="$t('pages.auth.recovery')">
+		<RemindForm/>
+	</PageModal>
 </template>
 
 <script setup>
-	import { Head } from '@inertiajs/vue3';
+	import PageModal from '~/components/Dialogs/PageModal.vue';
 	import RemindForm from '~/components/Page/Index/RemindForm.vue';
 </script>

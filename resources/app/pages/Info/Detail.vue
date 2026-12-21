@@ -1,11 +1,12 @@
 <template>
-	<Head :title="page.item['name']"/>
-	<InfoContent :item="page.item"/>
+	<PageModal :title="page.item['name']">
+		<InfoContent :item="page.item"/>
+	</PageModal>
 </template>
 
 <script setup>
+	import PageModal from '~/components/Dialogs/PageModal.vue';
 	import InfoContent from '~/components/Page/Info/Content.vue';
-	import { Head } from '@inertiajs/vue3';
 
 	defineOptions({
 		layout: {

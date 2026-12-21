@@ -2,23 +2,18 @@
 	<div>
 		<slot/>
 		<Loader v-if="loading"/>
-		<ModalTarget group="default" class="dialog-target">
-			<ModalOverlay class="dialog-overlay"/>
-		</ModalTarget>
 	</div>
 </template>
 
 <script setup>
 	import useState, { updateState } from '~/composables/useState.js';
 	import { computed, provide, watch } from 'vue';
-	import { usePage } from '@inertiajs/vue3';
-	import { ModalOverlay, ModalTarget } from '@kolirt/vue-modal';
+	import { putConfig } from '@inertiaui/modal-vue';
 	import Loader from '~/components/Layout/Loader.vue';
 	import useEcho from './composables/useEcho.js';
 	import useChatStore from './store/useChatStore.js';
 	import { useI18n } from 'vue-i18n';
 	import dayjs from 'dayjs';
-	import { closeModals } from './composables/useModals.js';
 
 	const props = defineProps({
 		bodyClass: String,
@@ -35,7 +30,7 @@
 	provide('chat', chatStore);
 
 	const state = useState();
-	const { locale } = useI18n();
+	const { locale, t } = useI18n();
 	const user = computed(() => state.user);
 
 	watch(() => state.locale, (value) => {
@@ -47,9 +42,7 @@
 		}
 	});
 
-	const page = usePage();
-
-	watch(() => page.url, () => closeModals(), { flush: 'sync' });
+	watch(locale, () => putConfig('closeLabel', t('dialogs.close')), { immediate: true });
 
 	watch(() => props.bodyClass, (value, oldValue) => {
 		if (oldValue) {

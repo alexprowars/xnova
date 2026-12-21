@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@inertiaui/modal-vue/theme.css";
 
 @import "./styles/variables.css";
 @import "./styles/game/base.css";

@@ -25,6 +25,7 @@
         "ext-zip": "*",
 		"ext-pcntl": "*",
         "inertiajs/inertia-laravel": "^3.0",
+        "inertiaui/modal": "^4.3",
         "laravel/framework": "^13.0.0",
         "laravel/reverb": "^1.4",
         "laravel/socialite": "^5.5.7",

@@ -4,12 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\Exception;
 use App\Models\Content;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class ContentController extends Controller
 {
-	public function index(string $slug, Request $request)
+	public function index(string $slug)
 	{
 		if (empty($slug)) {
 			throw new Exception(__('main.content_page_not_found'));
@@ -31,10 +30,6 @@ class ContentController extends Controller
 			'body' => stripslashes($content->{'html_' . $locale} ?: ($content->{'html_' . $fallbackLocale} ?? '')),
 		];
 
-		if ($request->wantsJson()) {
-			return response()->json($result, headers: ['Vary' => 'Accept']);
-		}
-
-		return Inertia::render('Content/Detail', $result)->toResponse($request)->setVary('Accept', false);
+		return Inertia::render('Content/Detail', $result);
 	}
 }

@@ -23,7 +23,7 @@ use Throwable;
 
 class InfoController extends Controller
 {
-	public function detail(int $itemId, Request $request)
+	public function detail(int $itemId)
 	{
 		try {
 			$itemObject = ObjectsFactory::get($itemId);
@@ -130,13 +130,9 @@ class InfoController extends Controller
 			}
 		}
 
-		if ($request->wantsJson()) {
-			return response()->json(['item' => $result], headers: ['Vary' => 'Accept']);
-		}
-
 		return Inertia::render('Info/Detail', [
 			'item' => $result,
-		])->toResponse($request)->setVary('Accept', false);
+		]);
 	}
 
 	public function missiles(Request $request): void

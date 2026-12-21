@@ -28,5 +28,6 @@
     </head>
     <body>
         <x-inertia::app />
+		<div id="game-modals"></div>
     </body>
 </html>

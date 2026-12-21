@@ -1,11 +1,12 @@
 <template>
-	<Head :title="page.title"/>
-	<ContentBody :title="page.title" :body="page.body"/>
+	<PageModal :title="page.title">
+		<ContentBody :title="page.title" :body="page.body"/>
+	</PageModal>
 </template>
 
 <script setup>
+	import PageModal from '~/components/Dialogs/PageModal.vue';
 	import ContentBody from '~/components/Page/Content/Body.vue';
-	import { Head } from '@inertiajs/vue3';
 
 	defineOptions({
 		layout: {

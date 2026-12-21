@@ -23,9 +23,9 @@
 						<h1 id="landing-title">{{ $t('pages.index.headline_start') }} <em>{{ $t('pages.index.headline_accent') }}</em></h1>
 						<p class="landing-description">{{ $t('interface.intro') }}</p>
 						<div class="landing-actions">
-							<a href="/registration" class="landing-start" @click.exact.prevent="openAuthForm('registration', $event.currentTarget)">
+							<component :is="authLink" @error="showModalLoadError" href="/registration" class="landing-start">
 								{{ $t('interface.start') }} <span aria-hidden="true">↗</span>
-							</a>
+							</component>
 							<span class="landing-browser-note">{{ $t('pages.index.browser_note') }}</span>
 						</div>
 						<dl v-if="state.stats.online != null || state.stats.users != null" class="landing-stats">
@@ -45,12 +45,12 @@
 						<h2 id="landing-login-title">{{ $t('interface.welcome') }}</h2>
 						<p class="landing-login-hint">{{ $t('interface.login_hint') }}</p>
 						<div class="landing-login-inputs"><AuthForm/></div>
-						<a href="/remind" class="landing-forgot" @click.exact.prevent="openAuthForm('remind', $event.currentTarget)" :title="$t('pages.index.remind_password_title')">{{ $t('pages.index.forgot_password') }}</a>
+						<component :is="authLink" @error="showModalLoadError" href="/remind" class="landing-forgot" :title="$t('pages.index.remind_password_title')">{{ $t('pages.index.forgot_password') }}</component>
 						<div class="landing-social">
 							<span>{{ $t('pages.index.social_login_label') }}</span>
 							<a href="/login/social/vkid"><span class="landing-vk-mark" aria-hidden="true">VK</span> VK ID <span aria-hidden="true">↗</span></a>
 						</div>
-						<p class="landing-register-note">{{ $t('pages.index.new_commander') }} <a href="/registration" @click.exact.prevent="openAuthForm('registration', $event.currentTarget)">{{ $t('pages.index.registration_cta') }}</a></p>
+						<p class="landing-register-note">{{ $t('pages.index.new_commander') }} <component :is="authLink" @error="showModalLoadError" href="/registration">{{ $t('pages.index.registration_cta') }}</component></p>
 					</section>
 				</section>
 
@@ -82,39 +82,22 @@
 	import RadarIcon from '~/images/icons/radar.svg?component';
 	import AllianceIcon from '~/images/icons/alliance.svg?component';
 	import AuthForm from '~/components/Page/Index/AuthForm.vue';
-	import RemindForm from '~/components/Page/Index/RemindForm.vue';
-	import RegistrationForm from './Registration/Form.vue';
 	import LanguageSwitcher from '~/components/Layout/LanguageSwitcher.vue';
 	import { isMobile } from '~/utils/helpers';
-	import { Head, Link, router } from '@inertiajs/vue3';
-	import { useI18n } from 'vue-i18n';
-	import { openPopupModal } from '~/composables/useModals.js';
+	import { Head, Link } from '@inertiajs/vue3';
+	import { showModalLoadError } from '~/composables/useModals.js';
+	import { ModalLink } from '@inertiaui/modal-vue';
 	import App from '~/App.vue';
 
 	defineOptions({
 		layout: [App],
 	});
 
-	const { t } = useI18n();
+	const authLink = isMobile() ? Link : ModalLink;
 	const state = useState();
 	const features = [
 		{ key: 'build', icon: CityIcon },
 		{ key: 'explore', icon: RadarIcon },
 		{ key: 'unite', icon: AllianceIcon },
 	];
-
-	async function openAuthForm(type, link) {
-		if (isMobile()) {
-			router.visit(link.pathname);
-			return;
-		}
-
-		if (type === 'registration') {
-			await openPopupModal(RegistrationForm, {}, { title: t('pages.registration.title') });
-		} else {
-			await openPopupModal(RemindForm, {}, { title: t('pages.auth.recovery') });
-		}
-
-		link.focus();
-	}
 </script>

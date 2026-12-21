@@ -9,12 +9,11 @@ use App\Models\LogsStat;
 use App\Models\Planet;
 use App\Models\Statistic;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class PlayersController extends Controller
 {
-	public function index(int $userId, Request $request)
+	public function index(int $userId)
 	{
 		$user = User::find($userId);
 
@@ -91,11 +90,7 @@ class PlayersController extends Controller
 			];
 		}
 
-		if ($request->wantsJson()) {
-			return response()->json(['item' => $result], headers: ['Vary' => 'Accept']);
-		}
-
-		return Inertia::render('Player/Info', $result)->toResponse($request)->setVary('Accept', false);
+		return Inertia::render('Player/Info', $result);
 	}
 
 	public function stats(int $id)

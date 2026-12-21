@@ -14,6 +14,8 @@ class FleetMissionJob implements ShouldQueue, ShouldBeUnique
 {
 	use Queueable;
 
+	public int $uniqueFor = 15 * 60;
+
 	public function __construct(public int $fleetId)
 	{
 	}

@@ -23,7 +23,8 @@
 <script setup>
 	import BuildRowPrice from './../Buildings/BuildRowPrice.vue'
 	import { useI18n } from 'vue-i18n';
-	import { closeModals, openConfirmModal } from '~/composables/useModals.js';
+	import { useModalStack } from '@inertiaui/modal-vue';
+	import { openConfirmModal } from '~/composables/useModals.js';
 	import { useForm } from '@inertiajs/vue3';
 
 	const props = defineProps({
@@ -32,6 +33,7 @@
 	});
 
 	const { t } = useI18n();
+	const { closeAll } = useModalStack();
 
 	function destroyAction () {
 		openConfirmModal(
@@ -41,12 +43,12 @@
 				title: t('pages.info.destroy.close'),
 			}, {
 				title: t('pages.info.destroy.destroy'),
-				handler: async () => {
+				handler() {
 					useForm({
 						element: props.item,
-					}).post('/buildings/build/destroy');
-
-					await closeModals();
+					}).post('/buildings/build/destroy', {
+						onSuccess: () => closeAll(),
+					});
 				}
 			}]
 		);

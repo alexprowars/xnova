@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Engine\Enums\MessageType;
 use App\Engine\Messages\MessageFactory;
 use App\Exceptions\Exception;
-use App\Exceptions\PageException;
 use App\Format;
 use App\Models\Message;
 use App\Models\User;
@@ -140,13 +139,13 @@ class MessagesController extends Controller
 	public function write(int $userId, Request $request)
 	{
 		if (!$userId) {
-			throw new PageException(__('messages.mess_no_ownerid'));
+			throw new Exception(__('messages.mess_no_ownerid'));
 		}
 
 		$user = User::find($userId);
 
 		if (!$user) {
-			throw new PageException(__('messages.mess_no_owner'));
+			throw new Exception(__('messages.mess_no_owner'));
 		}
 
 		$result = [
@@ -171,11 +170,7 @@ class MessagesController extends Controller
 			}
 		}
 
-		if ($request->wantsJson()) {
-			return response()->json($result, headers: ['Vary' => 'Accept']);
-		}
-
-		return Inertia::render('Messages/Write', $result)->toResponse($request)->setVary('Accept', false);
+		return Inertia::render('Messages/Write', $result);
 	}
 
 	public function send(int $userId, Request $request)
@@ -235,13 +230,9 @@ class MessagesController extends Controller
 
 		$user->notify(new SystemMessage(MessageType::User, $message, $this->user->username_formatted));
 
-		if ($request->wantsJson()) {
-			return response()->json(['message' => __('messages.sent')]);
-		}
-
 		toast(ToastType::SUCCESS, __('messages.sent'));
 
-		return back();
+		return back()->closeModal();
 	}
 
 	public function delete(Request $request): void

@@ -16,7 +16,7 @@ class Exception extends \Exception
 
 	public function render(Request $request): Response
 	{
-		if ((!$request->isMethod('GET') && $request->inertia() && !$request->expectsJson()) || $request->hasHeader('x-modal')) {
+		if (!$request->isMethod('GET') && $request->inertia() && !$request->expectsJson()) {
 			toast(ToastType::ERROR, $this->getMessage());
 
 			return back()->withErrors(['error' => $this->getMessage()]);
