@@ -25,10 +25,6 @@ class UserResource extends JsonResource
 			return $this->resource->getPlanets();
 		});
 
-		$photo = Cache::remember('media::user_' . $this->resource->id, 3600, function () {
-			return $this->resource->getFirstMediaUrl(conversionName: 'thumb');
-		});
-
 		$data = [
 			'id' => $this->resource->id,
 			'can_admin' => Access::allows($this->resource, 'panel'),
@@ -37,7 +33,7 @@ class UserResource extends JsonResource
 			'race' => $this->resource->race,
 			'sex' => $this->resource->sex,
 			'avatar' => $this->resource->avatar,
-			'photo' => $photo,
+			'photo' => $this->resource->getPhotoThumbnailUrl(),
 			'locale' => $this->resource->locale,
 			'messages' => $this->resource->messages,
 			'alliance' => $this->resource->alliance_id > 0 ? [

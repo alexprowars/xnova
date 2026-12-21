@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Admin\Controllers;
+
+use App\Admin\Requests\PlanetRequest;
+use App\Engine\Coordinates;
+use App\Engine\Enums\PlanetType;
+use App\Facades\Galaxy;
+use App\Models\Planet;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+final class MoonController extends PlanetController
+{
+	protected string $resource = 'moons';
+
+	/** @return Builder<Planet> */
+	protected function query(): Builder
+	{
+		return Planet::query()
+			->where('planet_type', PlanetType::MOON)
+			->with(['user', 'parentPlanet']);
+	}
+
+	protected function related(Planet $planet): ?Planet
+	{
+		return $planet->parentPlanet;
+	}
+
+	public function create(Request $request): Response
+	{
+		return Inertia::render('Body', [
+			'resource' => $this->resource,
+			'values' => [
+				'name' => __('main.sys_moon'),
+				'user_id' => $request->integer('user_id') ?: null,
+				'galaxy' => $request->integer('galaxy') ?: null,
+				'system' => $request->integer('system') ?: null,
+				'planet' => $request->integer('planet') ?: null,
+				'diameter' => 1,
+			],
+		]);
+	}
+
+	public function store(PlanetRequest $request): RedirectResponse
+	{
+		$data = $request->validated();
+
+		$moon = DB::transaction(function () use ($data) {
+			$parent = Planet::query()
+				->where('planet_type', PlanetType::PLANET)
+				->where('galaxy', $data['galaxy'])
+				->where('system', $data['system'])
+				->where('planet', $data['planet'])
+				->whereNull('destroyed_at')
+				->lockForUpdate()
+				->first();
+
+			if (!$parent || $parent->moon_id || $parent->user_id != $data['user_id']) {
+				throw ValidationException::withMessages(['planet' => __('admin.moon_parent_required')]);
+			}
+
+			$moon = Galaxy::createMoon(
+				new Coordinates($data['galaxy'], $data['system'], $data['planet']),
+				User::query()->findOrFail($data['user_id']),
+				$data['diameter'],
+			);
+
+			if (!$moon) {
+				throw ValidationException::withMessages(['planet' => __('admin.moon_creation_failed')]);
+			}
+
+			$moon->update(['name' => $data['name'], 'last_update' => now()]);
+
+			return $moon;
+		});
+
+		return to_route('admin.moons.edit', $moon)->with('admin_notice', __('admin.saved'));
+	}
+}

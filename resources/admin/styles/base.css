@@ -1,0 +1,311 @@
+:root {
+	color-scheme: dark;
+	--shell: #0e0f12;
+	--surface: #08090b;
+	--input: #101115;
+	--canvas: #0a0a0c;
+	--panel: #111113;
+	--band: #17171a;
+	--panel-shadow: 0 2px 6px rgb(0 0 0 / 8%);
+	--primary: #2563d7;
+	--teal: #59c7cc;
+	--positive: #63dba4;
+	--violet: #b7a0ff;
+	--blue: #79b4ff;
+	--orange: #ffa16a;
+	--border: #2b2d33;
+	--line: #22242a;
+	--hover: #15161a;
+	--selected: #202228;
+	--ink: #f1f1f3;
+	--label: #b6b7bf;
+	--muted: #92949e;
+	--focus: #60636f;
+	--accent: #21cb77;
+	--danger: #fe7581;
+	--shadow: 0 12px 40px rgb(0 0 0 / 28%);
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
+	--shell: #f8f8fa;
+	--surface: #fff;
+	--input: #fcfcfd;
+	--canvas: #f8f8fb;
+	--panel: #fff;
+	--band: #f5f4f9;
+	--panel-shadow: 0 1px 2px rgb(24 22 45 / 4%), 0 6px 14px rgb(34 23 64 / 3%);
+	--teal: #117e83;
+	--positive: #138557;
+	--violet: #7651cd;
+	--blue: #3974d4;
+	--orange: #c76120;
+	--border: #dbdce2;
+	--line: #e9e9ed;
+	--hover: #f6f6f8;
+	--selected: #ededf1;
+	--ink: #17171b;
+	--label: #51525c;
+	--muted: #6b6c77;
+	--focus: #898b96;
+	--accent: #09a75a;
+	--danger: #c52d43;
+	--shadow: 0 12px 40px rgb(24 26 34 / 9%);
+}
+
+* {
+	box-sizing: border-box;
+	scrollbar-width: thin;
+	scrollbar-color: var(--border) transparent;
+}
+
+body {
+	margin: 0;
+	background: var(--shell);
+	color: var(--ink);
+	font:
+		14px/1.5 'Inter Variable',
+		sans-serif;
+	letter-spacing: -0.012em;
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+fieldset {
+	margin: 0;
+}
+
+h1,
+h2 {
+	line-height: 1.3;
+	font-weight: 600;
+	letter-spacing: -0.025em;
+}
+
+h1 {
+	font-size: 25px;
+}
+
+h2 {
+	font-size: 18px;
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	letter-spacing: inherit;
+	color: inherit;
+}
+
+button {
+	border: 0;
+	padding: 0;
+	background: none;
+}
+
+button,
+select,
+summary,
+input[type='checkbox'] {
+	cursor: pointer;
+}
+
+button:disabled,
+select:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.lucide {
+	width: 17px;
+	height: 17px;
+	stroke-width: 1.7;
+	flex: none;
+}
+
+small,
+.muted,
+p {
+	color: var(--muted);
+}
+
+small {
+	font-size: 12px;
+}
+
+.end {
+	margin-inline-start: auto;
+}
+
+.tools,
+.inline,
+.button,
+.icon,
+.text-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.tools {
+	display: flex;
+}
+
+.wrap {
+	flex-wrap: wrap;
+}
+
+.button,
+.icon,
+.text-button {
+	justify-content: center;
+	border-radius: 8px;
+	min-height: 34px;
+	white-space: nowrap;
+	font-weight: 500;
+	font-size: 13px;
+	transition:
+		color 120ms,
+		background 120ms,
+		border-color 120ms;
+}
+
+.button {
+	border: 1px solid var(--border);
+	background: var(--panel);
+	padding: 0 12px;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.icon {
+	width: 34px;
+	flex: none;
+	padding: 0;
+}
+
+.icon,
+.text-button {
+	color: var(--label);
+}
+
+:is(.icon, .button):where(:hover:not(:disabled), [aria-expanded='true']) {
+	color: var(--ink);
+	background: var(--selected);
+}
+
+.text-button:hover {
+	color: var(--ink);
+}
+
+.button.primary {
+	--action-color: var(--primary);
+}
+
+.button.success {
+	--action-color: #168049;
+}
+
+.button.destructive {
+	--action-color: #c82f44;
+}
+
+.button:is(.primary, .success, .destructive) {
+	color: white;
+	background: var(--action-color);
+	border-color: transparent;
+}
+
+.button:is(.primary, .success, .destructive):hover:not(:disabled) {
+	background: color-mix(in srgb, var(--action-color) 90%, black);
+}
+
+.panel {
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 15px;
+	box-shadow: var(--panel-shadow);
+}
+
+.danger:hover:not(:disabled),
+[role='alert'] {
+	color: var(--danger);
+}
+
+.count,
+kbd {
+	font:
+		12px 'Inter Variable',
+		sans-serif;
+	color: var(--label);
+	background: var(--selected);
+	padding: 2px 6px;
+	border-radius: 5px;
+}
+
+dialog {
+	padding: 0;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	color: var(--ink);
+	border-radius: 16px;
+	width: min(460px, calc(100vw - 28px));
+	max-height: 86dvh;
+	box-shadow: var(--shadow);
+}
+
+dialog::backdrop,
+.backdrop {
+	background: rgb(0 0 0 / 52%);
+	backdrop-filter: blur(3px);
+}
+
+.modal {
+	padding: 24px;
+	overflow-wrap: anywhere;
+}
+
+.modal :is(form, header, footer) {
+	width: 100%;
+}
+
+.modal > * + *,
+.modal form > * + * {
+	margin-top: 20px;
+}
+
+.modal h2 + p {
+	margin-top: 8px;
+}
+
+.message {
+	width: min(710px, calc(100vw - 28px));
+}
+
+.message img {
+	max-width: 100%;
+}
+
+.error-screen {
+	display: grid;
+	justify-items: center;
+	align-content: center;
+	gap: 16px;
+	min-height: 100dvh;
+	padding: 24px;
+}

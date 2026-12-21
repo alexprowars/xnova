@@ -1,0 +1,306 @@
+.metrics,
+.analytics {
+	display: grid;
+	gap: 16px;
+}
+
+.metrics {
+	grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+
+.metric {
+	--tone: var(--violet);
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	gap: 9px;
+	padding: 17px 19px;
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--label);
+	transition: border-color 140ms;
+}
+
+.metric:hover {
+	border-color: var(--tone);
+}
+
+.metric strong {
+	grid-column: 1 / -1;
+	font-size: 31px;
+	font-weight: 500;
+	line-height: 1.15;
+	letter-spacing: -0.045em;
+	color: var(--ink);
+}
+
+.metric > .lucide {
+	width: 15px;
+	color: var(--muted);
+}
+
+.metric-icon {
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--tone) 13%, transparent);
+	color: var(--tone);
+}
+
+.metric-online {
+	--tone: var(--positive);
+}
+
+.metric-planets {
+	--tone: var(--blue);
+}
+
+.metric-fleets {
+	--tone: var(--orange);
+}
+
+.metric-alliances {
+	--tone: var(--teal);
+}
+
+.analytics {
+	grid-template-columns: minmax(0, 1.6fr) minmax(335px, 1fr);
+	margin-top: 16px;
+}
+
+.analytics > section {
+	padding: 19px 22px;
+	min-width: 0;
+}
+
+.analytics h2,
+.recent-heading h2 {
+	font-size: 17px;
+	letter-spacing: -0.025em;
+}
+
+.registration-total {
+	display: flex;
+	align-items: baseline;
+	gap: 13px;
+	color: var(--muted);
+	font-size: 13px;
+	margin: 8px 0;
+}
+
+.registration-total strong {
+	color: var(--ink);
+	font-size: 33px;
+	font-weight: 450;
+	letter-spacing: -0.045em;
+}
+
+.chart {
+	position: relative;
+	height: 168px;
+}
+
+.chart p {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	font-size: 13px;
+	pointer-events: none;
+}
+
+.distribution {
+	display: flex;
+	flex-direction: column;
+}
+
+.distribution header {
+	min-height: 34px;
+}
+
+.distribution ul {
+	display: grid;
+	grid-auto-rows: 1fr;
+	flex: 1;
+	padding: 0;
+	margin: 10px 0 0;
+	list-style: none;
+}
+
+.distribution li {
+	display: grid;
+	grid-template-columns: 150px 1fr minmax(26px, auto);
+	align-items: center;
+	gap: 13px;
+	min-height: 42px;
+	font-size: 13px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.distribution li + li {
+	border-top: 1px solid var(--line);
+}
+
+.distribution li > :last-child {
+	text-align: right;
+}
+
+.distribution .race svg {
+	color: #bbc9e7;
+	width: 24px;
+	height: 24px;
+}
+
+.distribution .race .lucide {
+	color: var(--muted);
+}
+
+.race-track {
+	height: 8px;
+	background: var(--selected);
+	border-radius: 4px;
+}
+
+.race-track span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--tone, var(--muted));
+}
+
+.race-1 {
+	--tone: #799fe8;
+}
+
+.race-2 {
+	--tone: #66c2ab;
+}
+
+.race-3 {
+	--tone: #af91ed;
+}
+
+.race-4 {
+	--tone: #f5a46d;
+}
+
+.recent-heading {
+	gap: 16px;
+	margin: 26px 0 14px;
+}
+
+.segments {
+	display: flex;
+	gap: 2px;
+	background: var(--band);
+	border-radius: 10px;
+	padding: 3px;
+	max-width: 100%;
+	overflow: auto;
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.segments button {
+	padding: 4px 11px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	font-weight: 500;
+	color: var(--muted);
+	font-size: 12px;
+	min-height: 28px;
+	white-space: nowrap;
+}
+
+.segments button:hover {
+	color: var(--ink);
+}
+
+.segments button[aria-pressed='true'] {
+	background: var(--panel);
+	box-shadow: 0 1px 3px rgb(15 14 29 / 8%);
+	color: var(--ink);
+	border-color: var(--border);
+}
+
+@media (max-width: 1160px) {
+	.analytics {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.metrics {
+		gap: 10px;
+		grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+	}
+
+	.metric {
+		padding: 14px;
+	}
+
+	.metric > .lucide {
+		display: none;
+	}
+
+	.recent-heading .segments {
+		order: 1;
+	}
+}
+
+@media (max-width: 760px) {
+	.metrics {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+
+	.metric {
+		grid-column: span 2;
+		padding: 11px;
+		gap: 6px;
+		font-size: 12px;
+	}
+
+	.metric:nth-child(-n + 2),
+	.metric:nth-child(3):nth-last-child(2),
+	.metric:nth-child(4):last-child {
+		grid-column: span 3;
+	}
+
+	.metric:only-child,
+	.metric:nth-child(3):last-child {
+		grid-column: span 6;
+	}
+
+	.metric strong {
+		font-size: 24px;
+	}
+
+	.metric-icon {
+		width: 20px;
+		height: 20px;
+		border-radius: 5px;
+	}
+
+	.metric-icon .lucide {
+		width: 14px;
+		height: 14px;
+	}
+
+	.analytics > section {
+		padding: 15px;
+	}
+
+	.segments button {
+		padding: 4px 8px;
+	}
+}
+
+@media (max-width: 360px) {
+	.metric {
+		padding: 10px 8px;
+	}
+
+	.metric-icon {
+		display: none;
+	}
+}

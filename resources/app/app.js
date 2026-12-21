@@ -13,7 +13,6 @@ import en from 'dayjs/locale/en';
 import ru from 'dayjs/locale/ru';
 import App from './App.vue';
 import DefaultLayout from './layouts/DefaultLayout.vue';
-import AdminLayout from './layouts/AdminLayout.vue';
 import Vue3TouchEvents from 'vue3-touch-events'
 import { putConfig, withModal } from '@inertiaui/modal-vue';
 import { createState, StateSymbol } from '~/composables/useState.js';
@@ -44,9 +43,7 @@ if (typeof window !== 'undefined') {
 
 createInertiaApp({
 	title: (title) => (title ? `${title} - ${appName}` : appName),
-	layout: (name) => {
-		return name.startsWith('Admin/') ? AdminLayout : [App, DefaultLayout];
-	},
+	layout: () => [App, DefaultLayout],
 	defaults: {
 		visitOptions: (href, options) => {
 			return {
@@ -93,18 +90,16 @@ createInertiaApp({
 			touchHoldTolerance: 100,
 		});
 
-		if (!options.page.component.startsWith('Admin/')) {
-			putConfig({
-				// reCAPTCHA and toast notifications render outside the dialog.
-				useNativeDialog: false,
-				portal: '#game-modals',
-				modal: {
-					position: 'top',
-				},
-			});
+		putConfig({
+			// reCAPTCHA and toast notifications render outside the dialog.
+			useNativeDialog: false,
+			portal: '#game-modals',
+			modal: {
+				position: 'top',
+			},
+		});
 
-			withModal(app, options);
-		}
+		withModal(app, options);
 
 		app.use(toastPlugin);
 

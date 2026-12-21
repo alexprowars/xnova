@@ -72,6 +72,7 @@ return [
 		'paths' => [
 
 			resource_path('app/pages'),
+			resource_path('admin/pages'),
 
 		],
 

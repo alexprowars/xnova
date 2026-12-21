@@ -186,6 +186,13 @@ class User extends Authenticatable implements HasMedia, HasLocalePreference
 		$this->addMediaConversion('thumb')->width(300)->height(300);
 	}
 
+	public function getPhotoThumbnailUrl(): string
+	{
+		return Cache::remember('media::user_' . $this->id, 3600, function () {
+			return $this->getFirstMediaUrl(conversionName: 'thumb');
+		});
+	}
+
 	/** @return Attribute<string, never> */
 	protected function usernameFormatted(): Attribute
 	{

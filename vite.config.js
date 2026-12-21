@@ -18,7 +18,7 @@ export default defineConfig({
 	},
 	plugins: [
 		laravel({
-			input: ['resources/app/app.js', 'resources/app/styles.css', 'resources/css/admin.css'],
+			input: ['resources/app/app.js', 'resources/app/styles.css', 'resources/admin/app.js'],
 			ssr: 'resources/app/app.js',
 			//refresh: true,
 		}),

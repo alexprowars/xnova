@@ -1,0 +1,245 @@
+.editor,
+.linked {
+	width: min(840px, 100%);
+	margin: 22px auto 0;
+}
+
+.editor {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 24px;
+	padding: 28px;
+}
+
+.editor header h2 {
+	font-size: 20px;
+}
+
+.editor > .button {
+	align-self: flex-start;
+}
+
+.editor header p {
+	margin-top: 10px;
+}
+
+.editor section {
+	padding-top: 22px;
+	border-top: 1px solid var(--line);
+}
+
+.editor section h2 {
+	font-size: 16px;
+	margin-bottom: 18px;
+}
+
+.identity {
+	display: flex;
+	align-items: center;
+	gap: 18px;
+	overflow-wrap: anywhere;
+}
+
+.identity .portrait {
+	width: 48px;
+	font-size: 19px;
+}
+
+.identity h2 {
+	font-size: 18px;
+	margin-bottom: 2px;
+}
+
+.fields,
+.choices {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 22px;
+}
+
+.fields.three {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 9px;
+	padding: 0;
+	min-width: 0;
+	border: none;
+	color: var(--label);
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.field.wide {
+	grid-column: 1 / -1;
+}
+
+.field legend {
+	padding: 0;
+	margin-bottom: 10px;
+}
+
+.field small {
+	font-weight: 400;
+}
+
+.field :is(input:not([type='checkbox']), textarea, select) {
+	background: var(--input);
+	color: var(--ink);
+	padding: 8px 12px;
+	border: 1px solid var(--border);
+	border-radius: 9px;
+	width: 100%;
+	min-width: 0;
+	font-size: 14px;
+	font-weight: 400;
+	min-height: 39px;
+}
+
+.field textarea {
+	display: block;
+	resize: vertical;
+}
+
+.field textarea[name^='html_'] {
+	font-family: ui-monospace, monospace;
+	font-size: 13px;
+	line-height: 1.65;
+}
+
+.query:focus-within,
+.field :is(input:not([type='checkbox']), select, textarea):focus {
+	outline: none;
+	border-color: var(--focus);
+	box-shadow: 0 0 0 4px var(--selected);
+}
+
+.field [aria-invalid='true'] {
+	border-color: var(--danger);
+}
+
+.choices {
+	gap: 10px;
+}
+
+.choices label,
+.switch {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+
+.choices label {
+	font-size: 13px;
+	font-weight: 400;
+}
+
+input[type='checkbox'] {
+	margin: 0;
+	width: 16px;
+	height: 16px;
+	flex: none;
+	accent-color: var(--primary);
+}
+
+.switch input {
+	appearance: none;
+	background: var(--border);
+	border-radius: 20px;
+	width: 35px;
+	height: 20px;
+	padding: 3px;
+}
+
+.switch input::before {
+	content: '';
+	display: block;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 1px 2px #0002;
+	transition: transform 120ms;
+}
+
+.switch input:checked {
+	background: #17a657;
+}
+
+.switch input:checked::before {
+	transform: translateX(15px);
+}
+
+.photo {
+	max-width: 150px;
+	max-height: 120px;
+	border-radius: 10px;
+}
+
+.facts > div {
+	display: flex;
+	justify-content: space-between;
+	padding-block: 12px;
+	border-bottom: 1px solid var(--line);
+}
+
+.facts dt {
+	color: var(--label);
+}
+
+.validation {
+	display: grid;
+	gap: 4px;
+	scroll-margin-top: 20px;
+}
+
+.validation p {
+	font-size: 13px;
+	color: inherit;
+}
+
+.save-bar {
+	position: sticky;
+	bottom: 16px;
+	padding: 10px;
+	border-radius: 13px;
+	border: 1px solid var(--border);
+	background: var(--input);
+	box-shadow: var(--shadow);
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.save-bar .inline {
+	padding-left: 6px;
+}
+
+@media (max-width: 760px) {
+	.editor {
+		padding: 17px;
+		gap: 18px;
+		margin-top: 16px;
+	}
+
+	.fields,
+	.fields.three {
+		grid-template-columns: 1fr;
+		gap: 16px;
+	}
+
+	.save-bar {
+		flex-wrap: wrap;
+		bottom: 8px;
+	}
+
+	.save-bar .inline {
+		width: 100%;
+	}
+}
